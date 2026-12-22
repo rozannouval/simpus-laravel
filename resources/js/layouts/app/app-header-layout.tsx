@@ -19,7 +19,7 @@ export default function AppHeaderLayout({
             <AppContent
                 id="main-content"
                 variant="header"
-                className="mx-auto w-full max-w-7xl px-4 py-7 pb-24 sm:px-6 lg:px-8 lg:py-9 lg:pb-12"
+                className="mx-auto w-full max-w-[1180px] px-4 py-6 pb-24 sm:px-6 lg:py-7 lg:pb-12"
             >
                 {children}
             </AppContent>

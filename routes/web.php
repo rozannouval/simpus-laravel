@@ -1,9 +1,10 @@
 <?php
 
+use App\Http\Controllers\Auth\UnifiedAuthController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\Internal\InternalAuthController;
 use App\Http\Controllers\Internal\InternalDashboardController;
 use App\Http\Controllers\KatalogController;
+use App\Http\Controllers\Petugas\AnggotaController;
 use App\Http\Controllers\Petugas\ImporAnggotaController;
 use App\Http\Middleware\EnsureAnggotaAktif;
 use App\Http\Middleware\EnsurePenggunaInternalAktif;
@@ -20,19 +21,46 @@ Route::get('/', function () {
         : redirect()->route('login');
 })->name('home');
 
-Route::get('internal/login', [InternalAuthController::class, 'create'])->name('internal.login');
-Route::post('internal/login', [InternalAuthController::class, 'store'])
-    ->middleware('throttle:internal-login')
-    ->name('internal.login.store');
-Route::post('internal/logout', [InternalAuthController::class, 'destroy'])->name('internal.logout');
+Route::get('login', [UnifiedAuthController::class, 'create'])->name('login');
+Route::post('login', [UnifiedAuthController::class, 'store'])
+    ->middleware('throttle:login')
+    ->name('login.store');
+Route::post('logout', [UnifiedAuthController::class, 'destroy'])->name('logout');
+
+// Preserve legacy internal URLs safely by redirecting to unified /login
+Route::get('internal/login', static fn () => redirect()->route('login'))->name('internal.login');
+Route::post('internal/logout', [UnifiedAuthController::class, 'destroy'])->name('internal.logout');
 
 Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('katalog', [KatalogController::class, 'index'])->name('katalog.index');
+    Route::get('katalog/{idBuku}', [KatalogController::class, 'show'])
+        ->whereNumber('idBuku')
+        ->name('katalog.show');
 });
 
 Route::middleware([EnsurePenggunaInternalAktif::class])->group(function () {
     Route::get('internal/dashboard', [InternalDashboardController::class, 'index'])->name('internal.dashboard');
+
+    Route::prefix('petugas/anggota')
+        ->name('petugas.anggota.')
+        ->group(function () {
+            Route::get('/', [AnggotaController::class, 'index'])
+                ->middleware('can:viewAny,App\Models\Anggota')
+                ->name('index');
+            Route::get('{anggota}', [AnggotaController::class, 'show'])
+                ->middleware('can:view,anggota')
+                ->name('show');
+            Route::patch('{anggota}', [AnggotaController::class, 'update'])
+                ->middleware('can:update,anggota')
+                ->name('update');
+            Route::post('{anggota}/nonaktifkan', [AnggotaController::class, 'deactivate'])
+                ->middleware('can:deactivate,anggota')
+                ->name('nonaktifkan');
+            Route::post('{anggota}/aktifkan', [AnggotaController::class, 'activate'])
+                ->middleware('can:activate,anggota')
+                ->name('aktifkan');
+        });
 
     Route::prefix('petugas/impor-anggota')
         ->name('petugas.impor-anggota.')

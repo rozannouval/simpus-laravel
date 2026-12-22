@@ -12,14 +12,14 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.tsx'],
             refresh: true,
             fonts: [
-                bunny('Instrument Sans', {
+                bunny('Bricolage Grotesque', {
+                    weights: [600, 700],
+                }),
+                bunny('Source Sans 3', {
                     weights: [400, 500, 600],
                 }),
-                bunny('Newsreader', {
-                    weights: [400, 500, 600],
-                }),
-                bunny('IBM Plex Mono', {
-                    weights: [400, 500],
+                bunny('DM Sans', {
+                    weights: [400, 500, 700],
                 }),
             ],
         }),

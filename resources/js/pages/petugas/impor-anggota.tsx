@@ -1,4 +1,4 @@
-import { Form, Head, router } from '@inertiajs/react';
+import { Form, Head, Link, router } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
@@ -14,8 +14,7 @@ import {
     DataTable,
     type DataTableColumn,
 } from '@/components/simpus/data-table';
-import { PageHeader } from '@/components/simpus/page-header';
-import { StatusBadge } from '@/components/simpus/status-badge';
+import { InternalStatusPill } from '@/components/simpus/internal-ui';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
@@ -31,6 +30,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { dashboard as internalDashboard } from '@/routes/internal';
+import { index as anggotaIndex } from '@/routes/petugas/anggota';
 import {
     batal,
     index as imporIndex,
@@ -147,15 +147,17 @@ export default function ImporAnggotaPage({
             className: 'whitespace-nowrap',
             cell: (row) => {
                 if (row.kategori === 'bermasalah') {
-                    return <StatusBadge variant="danger" label="Bermasalah" />;
+                    return (
+                        <InternalStatusPill tone="coral" label="Bermasalah" />
+                    );
                 }
                 if (row.kategori === 'baru') {
-                    return <StatusBadge variant="available" label="Baru" />;
+                    return <InternalStatusPill tone="mint" label="Baru" />;
                 }
                 if (row.kategori === 'berubah') {
-                    return <StatusBadge variant="warning" label="Berubah" />;
+                    return <InternalStatusPill tone="yellow" label="Berubah" />;
                 }
-                return <StatusBadge variant="neutral" label="Tetap" />;
+                return <InternalStatusPill tone="neutral" label="Tetap" />;
             },
         },
         {
@@ -244,15 +246,20 @@ export default function ImporAnggotaPage({
         <>
             <Head title="Impor Data Anggota" />
 
-            <div className="flex flex-col gap-6">
-                <PageHeader
-                    title="Impor data anggota kampus"
-                    description="Unggah berkas XLSX atau CSV dari BAAK, periksa setiap baris, lalu konfirmasi sebelum sinkronisasi."
-                />
+            <div className="flex flex-col gap-[18px]">
+                <div className="flex flex-col gap-1">
+                    <h1 className="text-[22px] leading-tight font-bold tracking-[-0.025em] text-foreground sm:text-[26px]">
+                        Impor data anggota kampus
+                    </h1>
+                    <p className="text-[13px] text-muted-foreground sm:text-[14px]">
+                        Unggah berkas XLSX atau CSV dari BAAK, periksa setiap
+                        baris, lalu konfirmasi sebelum sinkronisasi.
+                    </p>
+                </div>
 
                 <ol
                     aria-label="Tahapan impor anggota"
-                    className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+                    className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
                 >
                     {STEPS.map((item) => {
                         const isActive = item.number === activeStep;
@@ -261,12 +268,12 @@ export default function ImporAnggotaPage({
                             <li
                                 key={item.number}
                                 aria-current={isActive ? 'step' : undefined}
-                                className={`flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium ${
+                                className={`flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-bold ${
                                     isActive
-                                        ? 'border-primary bg-accent text-accent-foreground'
+                                        ? 'bg-primary text-primary-foreground'
                                         : isDone
-                                          ? 'border-status-available-border bg-status-available-bg text-status-available-fg'
-                                          : 'border-border bg-card text-muted-foreground'
+                                          ? 'bg-[#DEF6EE] text-[#065D4E] dark:bg-[#12332C] dark:text-[#7CE8D5]'
+                                          : 'bg-card text-muted-foreground shadow-[var(--internal-card-shadow)]'
                                 }`}
                             >
                                 <span className="tabular-nums">
@@ -279,7 +286,7 @@ export default function ImporAnggotaPage({
                 </ol>
 
                 {activeStep === 1 && (
-                    <Card className="shadow-none">
+                    <Card className="internal-card border-0">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2 text-base">
                                 <FileSpreadsheet
@@ -297,13 +304,23 @@ export default function ImporAnggotaPage({
                         </CardHeader>
                         <CardContent className="flex flex-col gap-5">
                             <div className="flex flex-wrap gap-2">
-                                <Button variant="outline" size="sm" asChild>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    asChild
+                                    className="rounded-full"
+                                >
                                     <a href={imporTemplate.url('csv')}>
                                         <Download data-icon="inline-start" />
                                         Unduh template CSV
                                     </a>
                                 </Button>
-                                <Button variant="outline" size="sm" asChild>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    asChild
+                                    className="rounded-full"
+                                >
                                     <a href={imporTemplate.url('xlsx')}>
                                         <Download data-icon="inline-start" />
                                         Unduh template XLSX
@@ -333,6 +350,7 @@ export default function ImporAnggotaPage({
                                                 name="file"
                                                 accept=".csv,.xlsx"
                                                 required
+                                                className="h-11 rounded-[14px] bg-background"
                                                 aria-invalid={Boolean(
                                                     errors.file,
                                                 )}
@@ -348,6 +366,7 @@ export default function ImporAnggotaPage({
                                             <Button
                                                 type="submit"
                                                 disabled={processing}
+                                                className="h-11 rounded-full px-6 font-bold"
                                             >
                                                 {processing ? (
                                                     <Spinner data-icon="inline-start" />
@@ -435,7 +454,7 @@ export default function ImporAnggotaPage({
                             ].map((stat) => (
                                 <Card
                                     key={stat.label}
-                                    className="gap-1 py-3 shadow-none"
+                                    className="internal-card gap-1 border-0 py-3"
                                 >
                                     <CardContent className="flex flex-col gap-0.5 px-4">
                                         <span className="text-xs text-muted-foreground">
@@ -533,7 +552,7 @@ export default function ImporAnggotaPage({
                 )}
 
                 {activeStep === 3 && pratinjau && (
-                    <Card className="shadow-none">
+                    <Card className="internal-card border-0">
                         <CardHeader>
                             <CardTitle className="text-base">
                                 3. Konfirmasi pratinjau impor
@@ -594,7 +613,7 @@ export default function ImporAnggotaPage({
                 )}
 
                 {activeStep === 4 && hasil && (
-                    <Card className="shadow-none">
+                    <Card className="internal-card border-0">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2 text-base">
                                 <CheckCircle2
@@ -622,7 +641,10 @@ export default function ImporAnggotaPage({
                                 {hasil.ringkasan.total} baris).
                             </p>
                         </CardContent>
-                        <CardFooter>
+                        <CardFooter className="flex flex-wrap gap-2">
+                            <Button asChild>
+                                <Link href={anggotaIndex()}>Lihat anggota</Link>
+                            </Button>
                             <Button
                                 type="button"
                                 variant="outline"

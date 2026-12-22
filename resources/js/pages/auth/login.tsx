@@ -1,11 +1,10 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { login as internalLogin } from '@/routes/internal';
 import { store } from '@/routes/login';
 
 type Props = {
@@ -34,8 +33,10 @@ export default function Login({ status }: Props) {
                                 autoFocus
                                 autoComplete="username"
                                 inputMode="numeric"
+                                spellCheck={false}
                                 aria-invalid={Boolean(errors.nim_nip)}
                                 placeholder="Masukkan NIM atau NIP"
+                                className="h-11 bg-card"
                             />
                             <InputError message={errors.nim_nip} />
                         </div>
@@ -49,13 +50,14 @@ export default function Login({ status }: Props) {
                                 autoComplete="current-password"
                                 aria-invalid={Boolean(errors.password)}
                                 placeholder="Masukkan kata sandi"
+                                className="h-11 bg-card"
                             />
                             <InputError message={errors.password} />
                         </div>
 
                         <Button
                             type="submit"
-                            className="w-full"
+                            className="h-11 w-full text-sm font-semibold"
                             disabled={processing}
                             data-test="login-button"
                         >
@@ -63,20 +65,11 @@ export default function Login({ status }: Props) {
                             Masuk
                         </Button>
 
-                        <p className="rounded-md border border-border bg-muted/60 px-3 py-2.5 text-center text-xs leading-relaxed text-muted-foreground">
+                        <p className="rounded-md border border-border bg-card/70 px-3.5 py-2.5 text-center text-xs leading-relaxed text-muted-foreground">
                             Belum memiliki akses atau lupa kata sandi? Hubungi
                             petugas perpustakaan STMIK-MI dengan membawa kartu
                             identitas kampus.
                         </p>
-
-                        <div className="text-center">
-                            <Link
-                                href={internalLogin()}
-                                className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                            >
-                                Petugas atau Pimpinan? Masuk portal internal
-                            </Link>
-                        </div>
                     </div>
                 )}
             </Form>

@@ -17,9 +17,11 @@ const dotColorClasses: Record<StatusVariant, string> = {
 export function BookCard({
     item,
     onOpenDetail,
+    showRackCode = true,
 }: {
     item: KoleksiItem;
     onOpenDetail: (item: KoleksiItem) => void;
+    showRackCode?: boolean;
 }) {
     const status = getKoleksiStatusInfo(item);
 
@@ -27,7 +29,7 @@ export function BookCard({
         <button
             type="button"
             onClick={() => onOpenDetail(item)}
-            className="group flex h-full w-full flex-col justify-start gap-3 rounded-lg text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+            className="group flex h-full w-full flex-col justify-start gap-2.5 rounded-lg text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
         >
             <div className="transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5">
                 <BookCover
@@ -37,20 +39,20 @@ export function BookCard({
                     lokasiRak={item.lokasi_rak}
                     coverImage={item.cover_image}
                     size="shelf"
+                    hideRackCode={!showRackCode}
                 />
             </div>
 
-            <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <h3 className="line-clamp-2 text-sm leading-snug font-medium text-foreground transition-colors group-hover:text-primary">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-foreground transition-colors group-hover:text-primary">
                     {item.judul}
                 </h3>
 
-                <p className="line-clamp-1 text-xs text-muted-foreground">
+                <p className="line-clamp-1 text-sm text-muted-foreground">
                     {item.pengarang}
-                    {item.tahun_terbit ? ` · ${item.tahun_terbit}` : ''}
                 </p>
 
-                <div className="mt-auto flex items-center justify-between gap-2 pt-1 text-xs text-muted-foreground">
+                <div className="mt-auto flex items-center justify-between gap-2 pt-1.5 text-xs text-muted-foreground">
                     <span className="inline-flex min-w-0 items-center gap-1.5">
                         <span
                             aria-hidden="true"
@@ -61,9 +63,11 @@ export function BookCard({
                         />
                         <span className="truncate">{status.label}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-[11px] tabular-nums">
-                        {item.lokasi_rak ?? 'Digital'}
-                    </span>
+                    {showRackCode && (
+                        <span className="shrink-0 tabular-nums">
+                            {item.lokasi_rak ?? 'Digital'}
+                        </span>
+                    )}
                 </div>
             </div>
         </button>

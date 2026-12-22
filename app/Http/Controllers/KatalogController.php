@@ -20,20 +20,21 @@ class KatalogController extends Controller
         ['value' => 'buku_digital', 'label' => 'Buku Digital'],
     ];
 
-    /**
-     * Render the reference catalog screen using synthetic data until T03 DB is ready.
-     */
     public function index(Request $request): Response
     {
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'jenis' => ['nullable', 'string', 'in:buku_komputer,buku_umum,majalah,jurnal,referensi,buku_digital'],
             'tersedia' => ['nullable', 'boolean'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:24'],
         ]);
 
         $query = trim((string) ($validated['q'] ?? ''));
         $jenis = (string) ($validated['jenis'] ?? '');
         $onlyAvailable = (bool) ($validated['tersedia'] ?? false);
+        $perPage = (int) ($validated['per_page'] ?? 12);
+        $requestedPage = (int) ($validated['page'] ?? 1);
 
         $allItems = $this->syntheticCatalog();
 
@@ -61,6 +62,7 @@ class KatalogController extends Controller
                         $item['isbn'] ?? '',
                         $item['kategori'] ?? '',
                         $item['lokasi_rak'] ?? '',
+                        (string) ($item['tahun_terbit'] ?? ''),
                     ]));
 
                     if (! str_contains($haystack, $needle)) {
@@ -72,16 +74,70 @@ class KatalogController extends Controller
             },
         ));
 
+        $totalFiltered = count($filtered);
+        $lastPage = max(1, (int) ceil($totalFiltered / $perPage));
+        $currentPage = min($requestedPage, $lastPage);
+        $pagedItems = array_slice($filtered, ($currentPage - 1) * $perPage, $perPage);
+
         return Inertia::render('katalog/index', [
             'isSyntheticDemo' => true,
-            'koleksi' => $filtered,
+            'koleksi' => $pagedItems,
             'totalKeseluruhan' => count($allItems),
             'filters' => [
                 'q' => $query,
                 'jenis' => $jenis,
                 'tersedia' => $onlyAvailable,
             ],
+            'pagination' => [
+                'current_page' => $currentPage,
+                'last_page' => $lastPage,
+                'per_page' => $perPage,
+                'total' => $totalFiltered,
+            ],
             'jenisOptions' => self::JENIS_OPTIONS,
+        ]);
+    }
+
+    public function show(Request $request, int $idBuku): Response
+    {
+        $allItems = $this->syntheticCatalog();
+        $found = null;
+
+        foreach ($allItems as $item) {
+            if ($item['id_buku'] === $idBuku) {
+                $found = $item;
+                break;
+            }
+        }
+
+        abort_if($found === null, 404);
+
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'jenis' => ['nullable', 'string', 'in:buku_komputer,buku_umum,majalah,jurnal,referensi,buku_digital'],
+            'tersedia' => ['nullable', 'boolean'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $backParams = [];
+        if (isset($validated['q']) && trim((string) $validated['q']) !== '') {
+            $backParams['q'] = trim((string) $validated['q']);
+        }
+        if (isset($validated['jenis']) && (string) $validated['jenis'] !== '') {
+            $backParams['jenis'] = (string) $validated['jenis'];
+        }
+        if (! empty($validated['tersedia'])) {
+            $backParams['tersedia'] = '1';
+        }
+        if (isset($validated['page']) && (int) $validated['page'] > 1) {
+            $backParams['page'] = (string) (int) $validated['page'];
+        }
+
+        return Inertia::render('katalog/show', [
+            'isSyntheticDemo' => true,
+            'item' => $found,
+            'backUrl' => route('katalog.index', $backParams),
+            'backQuery' => $backParams,
         ]);
     }
 

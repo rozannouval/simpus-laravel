@@ -27,8 +27,8 @@ class EnsurePenggunaInternalAktif
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                return redirect()->route('internal.login')->withErrors([
-                    'nip' => 'Akun internal tidak aktif atau sesi telah dicabut.',
+                return redirect()->route('login')->withErrors([
+                    'nim_nip' => 'Akun tidak aktif atau sesi telah dicabut.',
                 ]);
             }
 
@@ -41,6 +41,6 @@ class EnsurePenggunaInternalAktif
             abort(403, 'Akses khusus petugas atau pimpinan perpustakaan.');
         }
 
-        return redirect()->route('internal.login');
+        return redirect()->route('login');
     }
 }

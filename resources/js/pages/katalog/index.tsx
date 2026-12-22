@@ -1,6 +1,8 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     BookOpen,
+    ChevronLeft,
+    ChevronRight,
     LayoutGrid,
     List,
     MapPin,
@@ -10,7 +12,6 @@ import {
 import { type FormEvent, useState } from 'react';
 import { BookCard } from '@/components/simpus/book-card';
 import { BookCover } from '@/components/simpus/book-cover';
-import { BookDetailDialog } from '@/components/simpus/book-detail-dialog';
 import {
     DataTable,
     type DataTableColumn,
@@ -34,14 +35,20 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { index as katalogIndex } from '@/routes/katalog';
-import type { JenisOption, KatalogFilters, KoleksiItem } from '@/types/katalog';
+import { index as katalogIndex, show as katalogShow } from '@/routes/katalog';
+import type {
+    JenisOption,
+    KatalogFilters,
+    KatalogPagination,
+    KoleksiItem,
+} from '@/types/katalog';
 
 type Props = {
     isSyntheticDemo: boolean;
     koleksi: KoleksiItem[];
     totalKeseluruhan: number;
     filters: KatalogFilters;
+    pagination: KatalogPagination;
     jenisOptions: JenisOption[];
 };
 
@@ -50,16 +57,35 @@ export default function KatalogIndex({
     koleksi,
     totalKeseluruhan,
     filters,
+    pagination,
     jenisOptions,
 }: Props) {
     const [searchText, setSearchText] = useState(filters.q);
     const [viewMode, setViewMode] = useState<'card' | 'table'>('card');
-    const [selectedItem, setSelectedItem] = useState<KoleksiItem | null>(null);
 
     const hasActiveFilters =
         filters.q !== '' || filters.jenis !== '' || filters.tersedia;
 
-    const visitWithFilters = (next: Partial<KatalogFilters>) => {
+    const currentQueryParams = (overridePage?: number) => {
+        const query: Record<string, string> = {};
+        if (filters.q.trim() !== '') {
+            query.q = filters.q.trim();
+        }
+        if (filters.jenis !== '') {
+            query.jenis = filters.jenis;
+        }
+        if (filters.tersedia) {
+            query.tersedia = '1';
+        }
+        const page = overridePage ?? pagination.current_page;
+        if (page > 1) {
+            query.page = String(page);
+        }
+
+        return query;
+    };
+
+    const visitWithFilters = (next: Partial<KatalogFilters>, nextPage = 1) => {
         const merged = {
             q: next.q ?? filters.q,
             jenis: next.jenis ?? filters.jenis,
@@ -76,6 +102,9 @@ export default function KatalogIndex({
         if (merged.tersedia) {
             query.tersedia = '1';
         }
+        if (nextPage > 1) {
+            query.page = String(nextPage);
+        }
 
         router.get(
             katalogIndex.url({ query }),
@@ -88,9 +117,15 @@ export default function KatalogIndex({
         );
     };
 
+    const openDetail = (item: KoleksiItem) => {
+        router.get(
+            katalogShow.url(item.id_buku, { query: currentQueryParams() }),
+        );
+    };
+
     const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        visitWithFilters({ q: searchText });
+        visitWithFilters({ q: searchText }, 1);
     };
 
     const handleReset = () => {
@@ -121,9 +156,14 @@ export default function KatalogIndex({
                         size="sm"
                     />
                     <div className="flex min-w-0 flex-col gap-0.5">
-                        <span className="line-clamp-2 font-medium text-foreground">
+                        <Link
+                            href={katalogShow.url(item.id_buku, {
+                                query: currentQueryParams(),
+                            })}
+                            className="line-clamp-2 font-medium text-foreground underline-offset-4 hover:text-primary hover:underline"
+                        >
                             {item.judul}
-                        </span>
+                        </Link>
                         <span className="line-clamp-1 text-xs text-muted-foreground">
                             {item.pengarang}
                             {item.tahun_terbit ? ` · ${item.tahun_terbit}` : ''}
@@ -143,7 +183,7 @@ export default function KatalogIndex({
             header: 'Lokasi rak',
             className: 'whitespace-nowrap',
             cell: (item) => (
-                <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-foreground tabular-nums">
+                <span className="inline-flex items-center gap-1 text-sm font-medium text-foreground tabular-nums">
                     <MapPin
                         className="size-3.5 text-muted-foreground"
                         aria-hidden="true"
@@ -164,7 +204,7 @@ export default function KatalogIndex({
                             variant={status.variant}
                             label={status.label}
                         />
-                        <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                             {status.stockText}
                         </span>
                     </div>
@@ -176,13 +216,14 @@ export default function KatalogIndex({
             header: 'Aksi',
             className: 'text-right whitespace-nowrap',
             cell: (item) => (
-                <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setSelectedItem(item)}
-                >
-                    Rincian
+                <Button variant="outline" size="sm" asChild>
+                    <Link
+                        href={katalogShow.url(item.id_buku, {
+                            query: currentQueryParams(),
+                        })}
+                    >
+                        Rincian
+                    </Link>
                 </Button>
             ),
         },
@@ -192,32 +233,35 @@ export default function KatalogIndex({
         <>
             <Head title="Katalog Koleksi" />
 
-            <div className="flex flex-col gap-8">
+            <div className="flex flex-col gap-7">
                 <PageHeader
                     title="Katalog koleksi"
                     description="Temukan buku, referensi, terbitan berkala, dan koleksi digital beserta lokasi rak dan ketersediaannya."
                     meta={
                         isSyntheticDemo
-                            ? `Menampilkan ${totalKeseluruhan} koleksi contoh pengembangan`
+                            ? `${totalKeseluruhan} koleksi contoh pengembangan`
                             : `${totalKeseluruhan} judul terdaftar`
                     }
                 />
 
                 <section
                     aria-label="Pencarian dan filter katalog"
-                    className="flex flex-col gap-4 border-b border-border pb-5"
+                    className="flex flex-col gap-3 border-b border-border pb-5"
                 >
                     <form
                         onSubmit={handleSearchSubmit}
-                        className="flex flex-col gap-3 md:flex-row md:items-end"
+                        className="flex flex-col gap-3 md:flex-row md:items-center"
                     >
-                        <div className="flex flex-1 flex-col gap-1.5">
-                            <Label htmlFor="katalog-search" className="sr-only">
-                                Cari koleksi
-                            </Label>
-                            <div className="relative flex items-center">
+                        <div className="relative flex min-w-0 flex-1 items-center gap-2">
+                            <div className="relative min-w-0 flex-1">
+                                <Label
+                                    htmlFor="katalog-search"
+                                    className="sr-only"
+                                >
+                                    Cari koleksi
+                                </Label>
                                 <Search
-                                    className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                                    className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
                                     strokeWidth={1.75}
                                     aria-hidden="true"
                                 />
@@ -228,25 +272,20 @@ export default function KatalogIndex({
                                     onChange={(e) =>
                                         setSearchText(e.target.value)
                                     }
-                                    placeholder="Cari judul, pengarang, ISBN, atau kode rak…"
+                                    placeholder="Cari judul, pengarang, ISBN, tahun, atau kode rak…"
                                     autoComplete="off"
-                                    className="h-10 min-w-0 flex-1 bg-card pr-20 pl-9"
+                                    className="h-10 min-w-0 flex-1 bg-card pl-10"
                                 />
-                                <Button
-                                    type="submit"
-                                    size="sm"
-                                    variant="secondary"
-                                    className="absolute right-1.5 h-7 px-3 text-xs"
-                                >
-                                    Cari
-                                </Button>
                             </div>
+                            <Button
+                                type="submit"
+                                className="h-10 shrink-0 px-4 font-semibold"
+                            >
+                                Cari
+                            </Button>
                         </div>
 
-                        <div className="flex flex-col gap-1.5 md:w-52">
-                            <Label htmlFor="katalog-jenis" className="sr-only">
-                                Jenis koleksi
-                            </Label>
+                        <div className="md:w-52">
                             <Select
                                 value={filters.jenis || 'all'}
                                 onValueChange={(value) =>
@@ -313,8 +352,8 @@ export default function KatalogIndex({
                         </div>
 
                         <div className="flex items-center gap-3">
-                            <span className="font-mono text-xs text-muted-foreground tabular-nums">
-                                {koleksi.length} dari {totalKeseluruhan} judul
+                            <span className="text-xs text-muted-foreground tabular-nums">
+                                {pagination.total} judul cocok
                             </span>
 
                             <ToggleGroup
@@ -376,7 +415,7 @@ export default function KatalogIndex({
                             <BookCard
                                 key={item.id_buku}
                                 item={item}
-                                onOpenDetail={setSelectedItem}
+                                onOpenDetail={openDetail}
                             />
                         ))}
                     </div>
@@ -387,12 +426,54 @@ export default function KatalogIndex({
                         rowKey={(row) => row.id_buku}
                     />
                 )}
-            </div>
 
-            <BookDetailDialog
-                item={selectedItem}
-                onClose={() => setSelectedItem(null)}
-            />
+                {pagination.last_page > 1 && (
+                    <nav
+                        aria-label="Halaman katalog"
+                        className="flex items-center justify-between gap-3 border-t border-border pt-4"
+                    >
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                            Halaman {pagination.current_page} dari{' '}
+                            {pagination.last_page}
+                        </span>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={pagination.current_page <= 1}
+                                onClick={() =>
+                                    visitWithFilters(
+                                        {},
+                                        pagination.current_page - 1,
+                                    )
+                                }
+                            >
+                                <ChevronLeft data-icon="inline-start" />
+                                Sebelumnya
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={
+                                    pagination.current_page >=
+                                    pagination.last_page
+                                }
+                                onClick={() =>
+                                    visitWithFilters(
+                                        {},
+                                        pagination.current_page + 1,
+                                    )
+                                }
+                            >
+                                Berikutnya
+                                <ChevronRight data-icon="inline-end" />
+                            </Button>
+                        </div>
+                    </nav>
+                )}
+            </div>
         </>
     );
 }

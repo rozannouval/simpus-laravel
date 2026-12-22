@@ -4,6 +4,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
+import InternalSidebarLayout from '@/layouts/internal-sidebar-layout';
 import SettingsLayout from '@/layouts/settings/layout';
 
 const rawAppName = import.meta.env.VITE_APP_NAME;
@@ -15,6 +16,9 @@ void createInertiaApp({
         switch (true) {
             case name.startsWith('auth/'):
                 return AuthLayout;
+            case name.startsWith('internal/'):
+            case name.startsWith('petugas/'):
+                return InternalSidebarLayout;
             case name.startsWith('settings/'):
                 return [AppLayout, SettingsLayout];
             default:

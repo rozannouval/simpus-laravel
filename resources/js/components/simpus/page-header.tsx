@@ -23,7 +23,7 @@ export function PageHeader({
                             {meta}
                         </div>
                     )}
-                    <h1 className="font-editorial text-3xl leading-[1.15] font-medium tracking-tight text-foreground sm:text-[34px]">
+                    <h1 className="font-display text-3xl leading-[1.15] font-bold tracking-tight text-foreground sm:text-[34px]">
                         {title}
                     </h1>
                     {description && (

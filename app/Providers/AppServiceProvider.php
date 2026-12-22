@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Models\Anggota;
 use App\Models\PenggunaInternal;
+use App\Policies\AnggotaPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +36,8 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureGates(): void
     {
+        Gate::policy(Anggota::class, AnggotaPolicy::class);
+
         Gate::define('impor-anggota', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && $user->isPetugas());
         Gate::define('kelola-perpustakaan', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && $user->isPetugas());
         Gate::define('akses-laporan-pimpinan', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && ($user->isPetugas() || $user->isPimpinan()));

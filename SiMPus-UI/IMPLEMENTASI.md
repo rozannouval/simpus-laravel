@@ -1,0 +1,31 @@
+# Antigravity · Implementasi visual ruang petugas SiMPus
+
+Buka root proyek Laravel saya. Langsung implementasikan revisi UI pada dashboard petugas dan Daftar Anggota di `/petugas/anggota`. Baca AGENTS.md, SPEC.md bagian F01/F02/F09 dan progres PLAN.md lokal. Pertahankan pekerjaan pengguna. Gunakan versi lokal terbarunya. Jangan reset tugas atau mengulangi instalasi.
+
+## Prioritas desain
+
+Instruksi ini menggantikan arahan lama berwarna krem, serif editorial atau hijau pucat untuk **ruang internal**. Acuan utama adalah empat PNG dalam folder ini. Buka gambarnya, jangan hanya membaca teks. SiMPus.html adalah prototipe lokal yang menunjukkan interaksi dengan data ilustrasi. Buka file di browser lokal bila tersedia dan coba menu Anggota. Jika HTML tidak dapat dijalankan, tetap gunakan PNG. Inspirasi desain dari [Mostafizur Rahaman, Digital Marketing Dashboard](https://dribbble.com/shots/23161326-Digital-Marketing-Dashboard).
+
+| Lebar | Dashboard petugas | Daftar anggota |
+| --- | --- | --- |
+| Desktop 1366 | [Dashboard-1366.png](./Dashboard-1366.png) | [Anggota-1366.png](./Anggota-1366.png) |
+| HP 360 | [Dashboard-360.png](./Dashboard-360.png) | [Anggota-360.png](./Anggota-360.png) |
+
+Bangun komponen React, TypeScript, Inertia dan shadcn/ui asli. Jangan menanam HTML, memakai iframe, menampilkan PNG sebagai latar, atau menyalin SVG seluruh layar ke aplikasi. Gambar hanya acuan ukuran dan visual. Pakai elemen semantik untuk tabel, tautan, tombol dan formulir. Pertahankan data aktual dari Laravel, seluruh izin, satu halaman login, rute yang masih dipakai, detail, riwayat dan impor BAAK. Jangan buat migration, ubah DB, beri role lewat frontend, deploy atau mengganti auth. Periksa rute internal yang sudah ada. Jangan menambahkan dashboard duplikat. Pertahankan Meja Sirkulasi sebagai jalur operasional.
+
+## Ukuran dan karakter
+
+- Layout internal dengan shadcn Sidebar putih selebar 220 px di desktop dan kanvas `#F5F6F7`. Gutter 24 px, spasi panel 18 px, radius 20–24 px. Tanpa garis pembatas vertikal tebal atau bingkai luar dekoratif. Sidebar menempel viewport dengan Bantuan/Pengaturan di bawah. Pilihan aktif berupa pil `#084C49`, ikon mint dan teks putih. Ikon lain berupa outline 18–20 px.
+- Toolbar putih setinggi 62 px, sudut bulat. Avatar dan nama membuka menu Profil, Keamanan dan Keluar via POST. Pencarian cepat, notifikasi dan kontrol hanya tampil jika berfungsi. Tombol dengan nama aksesibel dan focus ring. Jangan mengisi layar dengan kalimat pengantar, tanggal, ID, badge role atau detail teknis. Pertahankan indikator demo yang diperlukan hanya pada lingkungan demo.
+- Gunakan DM Sans 400 dan 700 dari sumber berlisensi lokal atau paket proyek. Pastikan font benar-benar ter-render. Judul halaman 26 px, panel 17–18 px, angka besar 28–43 px, isi 14 px, metadata 12–13 px. Angka tabular, tanpa font monospace untuk isi tabel. Ikuti identitas STMIK-MI bila wajib. Logo dalam prototipe hanya eksplorasi.
+- Teks `#102322`, sekunder `#536260`, pemisah `#E9EDEC`. Grafik memakai `#005B56`, `#009C90`, `#44D7C3`, `#FAC955` dan `#FC896F`. Sertakan nilai dan label, jangan hanya mengandalkan warna. Pertahankan pilihan tema pengguna dengan token gelap terpisah bila didukung.
+
+## Urutan pengerjaan
+
+1. Ambil screenshot asli. Kerjakan layout bersama dan langsung cocokkan **Daftar Anggota** dengan PNG karena halaman tersebut sudah ada. Judul dan Impor data BAAK satu baris. Statistik Total, Aktif, Nonaktif menggunakan hitungan server yang benar. Klik untuk filter. Grafik kecil opsional hanya dengan riwayat terverifikasi. Hindari statistik palsu saat sumber terbatas.
+2. Satukan pencarian dan tabel dalam satu bidang putih. Untuk aplikasi nyata, input pencarian langsung bisa diketik tanpa modal. Masukkan filter jenis, status, prodi ke Popover atau Sheet, tampilkan indikator jumlah filter, reset, paginasi serta state URL. Tampilkan nama/avatar, jenis, NIM/NIP, prodi, status dan jumlah buku yang masih dipinjam. Kontak di detail. Aksi baris harus bisa dibuka keyboard dan memiliki akses ke Riwayat tanpa kehilangan posisi daftar. Ekspor hanya bila ada izin dan endpoint sah.
+3. Implementasikan dashboard petugas. Desktop memiliki tiga panel atas, dua ringkasan bertumpuk kiri, grafik lebar kanan dan tabel terbaru. Gunakan chart shadcn/Recharts jika tersedia. Samakan satuan dan periode. Aktivitas menghitung unit buku dipinjam dan kembali per tanggal, jelaskan satuan pada label dan tooltip. Periode 7 dan 30 hari harus benar-benar mengubah agregasi. Jangan menganggap jumlah transaksi selalu sama dengan jumlah buku.
+4. Untuk data kelas yang belum mendukung status perbaikan, tampilkan dua kategori yang bisa dibuktikan, tersedia dan tidak tersedia. Jangan mengarang penyebab selisih stok. Angka di prototipe, identitas, trend dan QR adalah data simulasi, jangan hardcode ke aplikasi. Jika data kosong, tampilkan state kosong yang membantu. Untuk grafik tanpa data historis, hilangkan grafik kecilnya. QR harus menggunakan logika aplikasi yang sah atau ditunda dengan alasan. Jangan aktifkan akses staf jika D01/R1 belum ditentukan.
+5. Lebar sekitar 1200 px ke atas menggunakan tiga kolom, tablet dua atau satu, HP satu. Sidebar menjadi drawer di layar sempit. Tabel menjadi baris ringkas dengan detail tambahan. Uji 360, 390, 768, 1024, 1366 dan 1440 px. Tidak ada overflow halaman, teks terpotong atau tombol terlalu kecil. Pertahankan kontras, target sentuh minimal 44 px pada HP dan akses keyboard. Gunakan ruang layar secara wajar tanpa memaksa viewport menyerupai frame presentasi.
+6. Periksa hasil nyata di browser dengan data uji. Bandingkan dua halaman pada 1366 dan 360 px dengan PNG, terutama tipografi, jarak, proporsi panel, navigasi aktif dan kepadatan tabel. Perbaiki selisih signifikan. Tes pencarian, kombinasi filter, reset, buka detail, riwayat, kembali, impor, pilihan periode, drawer dan logout. Jalankan pemeriksaan tipe, lint dan build yang relevan. Laporkan keterbatasan jika pengujian tidak dapat dilakukan.
+7. Sinkronkan arahan ruang internal di dokumen lokal. Simpan bukti dan progres di PLAN.md tanpa membuka kembali tugas yang tidak terdampak. Lanjutkan pekerjaan siap berikutnya tanpa brainstorming ulang. Berikan ringkasan singkat beserta screenshot dan sisa hambatan nyata.

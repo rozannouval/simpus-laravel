@@ -37,7 +37,7 @@ export function BookDetailDialog({
                 {item && status && (
                     <>
                         <DialogHeader>
-                            <DialogTitle className="font-editorial text-2xl leading-snug font-medium">
+                            <DialogTitle className="font-display text-2xl leading-snug font-bold">
                                 {item.judul}
                             </DialogTitle>
                             <DialogDescription>
@@ -118,11 +118,11 @@ export function BookDetailDialog({
                         <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
                             <span className="text-xs text-muted-foreground">
                                 {item.jenis_koleksi === 'buku_digital'
-                                    ? 'Baca daring akan tersedia setelah modul dokumen digital diaktifkan.'
+                                    ? 'Baca daring akan tersedia setelah berkas digital diaktifkan.'
                                     : status.canBorrow
-                                      ? 'Gunakan pemindai QR di perpustakaan atau hubungi meja layanan untuk meminjam.'
+                                      ? 'Gunakan pemindai QR di perpustakaan atau kunjungi meja layanan untuk meminjam.'
                                       : item.tersedia <= 0
-                                        ? 'Seluruh eksemplar sedang dipinjam. Hubungi petugas untuk informasi pengembalian.'
+                                        ? 'Seluruh eksemplar sedang dipinjam. Hubungi petugas untuk info antrean.'
                                         : 'Koleksi ini hanya dapat dibaca di ruang baca perpustakaan.'}
                             </span>
                             <Button

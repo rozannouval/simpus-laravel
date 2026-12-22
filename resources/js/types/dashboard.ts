@@ -6,27 +6,24 @@ export type PinjamanAktifItem = {
     judul: string;
     pengarang: string;
     jenis_koleksi: JenisKoleksi;
-    lokasi_rak: string | null;
     cover_image: string | null;
-    tanggal_pinjam: string;
     tanggal_jatuh_tempo: string;
+    kembali_label: string;
     sisa_hari: number;
     status: string;
-    is_preview: boolean;
+    is_paling_mendesak: boolean;
 };
 
 export type KategoriRingkasanItem = {
     value: JenisKoleksi;
     label: string;
-    description: string;
     jumlah: number;
 };
 
 export type DashboardRingkasan = {
     pinjaman_aktif_count: number;
     terlambat_count: number;
-    tenggat_terdekat: string | null;
     denda_belum_bayar: number;
-    total_koleksi: number;
-    is_local_preview: boolean;
+    perlu_tindakan_pesan: string | null;
+    is_demo_env: boolean;
 };

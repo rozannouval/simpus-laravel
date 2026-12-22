@@ -42,8 +42,8 @@ function makeImporTestInternal(string $role = 'petugas', bool $aktif = true): Pe
     return $pengguna;
 }
 
-test('guests are redirected to internal login and members or pimpinan are forbidden on all import routes', function () {
-    $this->get('/petugas/impor-anggota')->assertRedirect('/internal/login');
+test('guests are redirected to unified login and members or pimpinan are forbidden on all import routes', function () {
+    $this->get('/petugas/impor-anggota')->assertRedirect('/login');
 
     $mhs = makeImporTestMember('mahasiswa');
     $dsn = makeImporTestMember('dosen');

@@ -28,6 +28,13 @@ export type KatalogFilters = {
     tersedia: boolean;
 };
 
+export type KatalogPagination = {
+    current_page: number;
+    last_page: number;
+    per_page: number;
+    total: number;
+};
+
 export type JenisOption = {
     value: JenisKoleksi;
     label: string;

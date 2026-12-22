@@ -1,39 +1,42 @@
-export default function AppLogo() {
+export default function AppLogo({ compact = false }: { compact?: boolean }) {
     return (
         <span className="inline-flex items-center gap-2.5" translate="no">
             <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
+                width="26"
+                height="26"
+                viewBox="0 0 28 28"
                 fill="none"
                 aria-hidden="true"
-                className="shrink-0 text-primary"
+                className="shrink-0"
             >
-                <path
-                    d="M4.5 4.75A1.75 1.75 0 0 1 6.25 3h11.5A1.75 1.75 0 0 1 19.5 4.75v14.5a1.75 1.75 0 0 1-1.75 1.75H6.25A1.75 1.75 0 0 1 4.5 19.25V4.75Z"
-                    stroke="currentColor"
-                    strokeWidth="1.75"
+                <rect
+                    x="3"
+                    y="3"
+                    width="22"
+                    height="22"
+                    rx="6"
+                    className="fill-primary"
                 />
-                <path d="M8.5 3.5v17" stroke="currentColor" strokeWidth="1.5" />
                 <path
-                    d="M12 8.25h4.25M12 11.75h3"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
+                    d="M9 8.5h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9a1 1 0 0 1-1-1v-10a1 1 0 0 1 1-1Z"
+                    className="stroke-primary-foreground"
+                    strokeWidth="1.6"
+                />
+                <path
+                    d="M14.5 7.5v7.5l2.25-1.5L19 15V7.5"
+                    className="fill-brand-accent"
                 />
             </svg>
-            <span className="inline-flex items-baseline gap-2 leading-none">
-                <span className="font-editorial text-[20px] font-medium tracking-tight text-foreground">
-                    SiMPus
+            {!compact && (
+                <span className="inline-flex flex-col leading-none">
+                    <span className="font-display text-[19px] font-bold tracking-tight text-foreground">
+                        SiMPus
+                    </span>
+                    <span className="mt-0.5 text-[11px] font-medium text-muted-foreground">
+                        STMIK-MI
+                    </span>
                 </span>
-                <span
-                    className="hidden h-3.5 w-px self-center bg-border sm:inline-block"
-                    aria-hidden="true"
-                />
-                <span className="hidden font-mono text-[11px] font-normal text-muted-foreground sm:inline">
-                    STMIK-MI
-                </span>
-            </span>
+            )}
         </span>
     );
 }

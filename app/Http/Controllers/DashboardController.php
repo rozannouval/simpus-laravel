@@ -13,39 +13,15 @@ use Inertia\Response;
 class DashboardController extends Controller
 {
     /**
-     * @var list<array{value: string, label: string, description: string}>
+     * @var list<array{value: string, label: string}>
      */
-    private const KATEGORI_META = [
-        [
-            'value' => 'buku_komputer',
-            'label' => 'Buku Komputer',
-            'description' => 'Rekayasa perangkat lunak, jaringan, dan sistem basis data',
-        ],
-        [
-            'value' => 'buku_umum',
-            'label' => 'Buku Umum',
-            'description' => 'Metodologi penelitian, manajemen, dan literasi akademik',
-        ],
-        [
-            'value' => 'referensi',
-            'label' => 'Referensi',
-            'description' => 'Kamus istilah dan panduan baca di tempat',
-        ],
-        [
-            'value' => 'jurnal',
-            'label' => 'Jurnal',
-            'description' => 'Terbitan riset program studi dan LPPM',
-        ],
-        [
-            'value' => 'majalah',
-            'label' => 'Majalah',
-            'description' => 'Buletin teknologi dan publikasi kampus',
-        ],
-        [
-            'value' => 'buku_digital',
-            'label' => 'Buku Digital',
-            'description' => 'E-book akademik tanpa batas stok fisik',
-        ],
+    private const KATEGORI_FILTER = [
+        ['value' => 'buku_komputer', 'label' => 'Komputer'],
+        ['value' => 'buku_umum', 'label' => 'Umum'],
+        ['value' => 'referensi', 'label' => 'Referensi'],
+        ['value' => 'jurnal', 'label' => 'Jurnal'],
+        ['value' => 'majalah', 'label' => 'Majalah'],
+        ['value' => 'buku_digital', 'label' => 'Digital'],
     ];
 
     public function index(Request $request): Response
@@ -60,13 +36,12 @@ class DashboardController extends Controller
         $pinjamanAktif = $this->loadActiveLoans($idAnggota, $allKoleksi, $isPreviewLoans);
 
         $terlambatCount = 0;
-        $tenggatTerdekat = null;
+        $jatuhTempoDekatCount = 0;
         foreach ($pinjamanAktif as $loan) {
             if ($loan['sisa_hari'] < 0) {
                 $terlambatCount++;
-            }
-            if ($tenggatTerdekat === null || $loan['tanggal_jatuh_tempo'] < $tenggatTerdekat) {
-                $tenggatTerdekat = $loan['tanggal_jatuh_tempo'];
+            } elseif ($loan['sisa_hari'] <= 2) {
+                $jatuhTempoDekatCount++;
             }
         }
 
@@ -79,45 +54,70 @@ class DashboardController extends Controller
                 ->sum('denda.nominal_denda');
         }
 
+        $perluTindakanPesan = null;
+        if ($terlambatCount > 0) {
+            $perluTindakanPesan = $terlambatCount.' buku melewati tanggal kembali. Segera kembalikan ke meja layanan.';
+        } elseif ($dendaBelumBayar > 0) {
+            $formatted = number_format($dendaBelumBayar, 0, ',', '.');
+            $perluTindakanPesan = 'Terdapat tunggakan denda Rp'.$formatted.' yang perlu diselesaikan di meja layanan.';
+        } elseif ($jatuhTempoDekatCount > 0) {
+            $perluTindakanPesan = $pinjamanAktif[0]['judul'].' jatuh tempo dalam waktu dekat ('.$pinjamanAktif[0]['kembali_label'].').';
+        }
+
         $countsByJenis = [];
         foreach ($allKoleksi as $item) {
             $jenis = $item['jenis_koleksi'];
             $countsByJenis[$jenis] = ($countsByJenis[$jenis] ?? 0) + 1;
         }
 
-        $kategoriRingkasan = array_map(
-            static fn (array $meta): array => [
-                'value' => $meta['value'],
-                'label' => $meta['label'],
-                'description' => $meta['description'],
-                'jumlah' => $countsByJenis[$meta['value']] ?? 0,
-            ],
-            self::KATEGORI_META,
-        );
-
-        $koleksiTerbaru = array_slice($allKoleksi, 0, 4);
-        $bukuPopuler = array_slice(
-            count($allKoleksi) > 2
-                ? array_merge(array_slice($allKoleksi, 1, 3), array_slice($allKoleksi, 0, 1))
-                : $allKoleksi,
-            0,
-            4,
-        );
+        $kategoriRingkasan = array_values(array_filter(
+            array_map(
+                static fn (array $meta): array => [
+                    'value' => $meta['value'],
+                    'label' => $meta['label'],
+                    'jumlah' => $countsByJenis[$meta['value']] ?? 0,
+                ],
+                self::KATEGORI_FILTER,
+            ),
+            static fn (array $item): bool => $item['jumlah'] > 0,
+        ));
 
         return Inertia::render('dashboard', [
             'pinjamanAktif' => $pinjamanAktif,
-            'koleksiTerbaru' => $koleksiTerbaru,
-            'bukuPopuler' => $bukuPopuler,
+            'koleksiTerbaru' => array_slice($allKoleksi, 0, 5),
             'kategoriRingkasan' => $kategoriRingkasan,
             'ringkasan' => [
                 'pinjaman_aktif_count' => count($pinjamanAktif),
                 'terlambat_count' => $terlambatCount,
-                'tenggat_terdekat' => $tenggatTerdekat,
                 'denda_belum_bayar' => $dendaBelumBayar,
-                'total_koleksi' => count($allKoleksi),
-                'is_local_preview' => $isPreviewLoans || $isDemoCatalog,
+                'perlu_tindakan_pesan' => $perluTindakanPesan,
+                'is_demo_env' => $isPreviewLoans || $isDemoCatalog,
             ],
         ]);
+    }
+
+    /**
+     * @var array<int, string>
+     */
+    private const BULAN_ID = [
+        1 => 'Jan', 2 => 'Feb', 3 => 'Mar', 4 => 'Apr',
+        5 => 'Mei', 6 => 'Jun', 7 => 'Jul', 8 => 'Agu',
+        9 => 'Sep', 10 => 'Okt', 11 => 'Nov', 12 => 'Des',
+    ];
+
+    private function formatDueLabel(Carbon $dueDate, int $diffDays): string
+    {
+        $shortDate = $dueDate->day.' '.(self::BULAN_ID[$dueDate->month] ?? $dueDate->format('M'));
+
+        if ($diffDays < 0) {
+            return 'Kembali '.$shortDate.' · Terlambat '.abs($diffDays).' hari';
+        }
+
+        if ($diffDays === 0) {
+            return 'Kembali '.$shortDate.' · Hari ini';
+        }
+
+        return 'Kembali '.$shortDate.' · '.$diffDays.' hari lagi';
     }
 
     /**
@@ -213,6 +213,21 @@ class DashboardController extends Controller
                 'cover_image' => null,
             ],
             [
+                'id_buku' => 104,
+                'isbn' => '978-602-0001-04-2',
+                'judul' => 'Kamus Besar Istilah Ilmu Komputer',
+                'pengarang' => 'Tim Redaksi STMIK-MI',
+                'penerbit' => 'STMIK-MI Press',
+                'tahun_terbit' => 2024,
+                'jenis_koleksi' => 'referensi',
+                'kategori' => 'Referensi',
+                'jumlah_eksemplar' => 2,
+                'tersedia' => 2,
+                'lokasi_rak' => 'RAK-REF-01',
+                'sinopsis' => 'Koleksi acuan istilah komputasi untuk ruang baca perpustakaan.',
+                'cover_image' => null,
+            ],
+            [
                 'id_buku' => 107,
                 'isbn' => '978-602-0001-07-3',
                 'judul' => 'Panduan Praktis Keamanan Aplikasi Web',
@@ -252,13 +267,12 @@ class DashboardController extends Controller
      *     judul: string,
      *     pengarang: string,
      *     jenis_koleksi: string,
-     *     lokasi_rak: string|null,
      *     cover_image: string|null,
-     *     tanggal_pinjam: string,
      *     tanggal_jatuh_tempo: string,
+     *     kembali_label: string,
      *     sisa_hari: int,
      *     status: string,
-     *     is_preview: bool
+     *     is_paling_mendesak: bool
      * }>
      */
     private function loadActiveLoans(?string $idAnggota, array $catalog, bool &$isPreviewLoans): array
@@ -278,23 +292,21 @@ class DashboardController extends Controller
                 ->whereIn('peminjaman.status', ['dipinjam', 'terlambat'])
                 ->where('detail_peminjaman.status_detail', 'dipinjam')
                 ->orderBy('peminjaman.tanggal_kembali_rencana')
-                ->limit(4)
+                ->limit(3)
                 ->select([
                     'peminjaman.id_transaksi',
-                    'peminjaman.tanggal_pinjam',
                     'peminjaman.tanggal_kembali_rencana',
                     'peminjaman.status',
                     'koleksi.id_buku',
                     'koleksi.judul',
                     'koleksi.pengarang',
                     'koleksi.jenis_koleksi',
-                    'koleksi.lokasi_rak',
                     'koleksi.cover_image',
                 ])
                 ->get();
 
             if ($rows->isNotEmpty()) {
-                return array_values($rows->map(static function (object $row) use ($today): array {
+                return array_values($rows->map(function (object $row, int $idx) use ($today): array {
                     $dueDate = Carbon::parse((string) $row->tanggal_kembali_rencana, 'Asia/Jakarta')->startOfDay();
                     $diffDays = (int) $today->diffInDays($dueDate, false);
 
@@ -304,39 +316,29 @@ class DashboardController extends Controller
                         'judul' => (string) $row->judul,
                         'pengarang' => (string) ($row->pengarang ?? 'Anonim'),
                         'jenis_koleksi' => (string) $row->jenis_koleksi,
-                        'lokasi_rak' => $row->lokasi_rak !== null ? (string) $row->lokasi_rak : null,
                         'cover_image' => $row->cover_image !== null ? (string) $row->cover_image : null,
-                        'tanggal_pinjam' => (string) $row->tanggal_pinjam,
                         'tanggal_jatuh_tempo' => $dueDate->toDateString(),
+                        'kembali_label' => $this->formatDueLabel($dueDate, $diffDays),
                         'sisa_hari' => $diffDays,
                         'status' => $diffDays < 0 ? 'terlambat' : (string) $row->status,
-                        'is_preview' => false,
+                        'is_paling_mendesak' => $idx === 0 && $diffDays <= 3,
                     ];
                 })->all());
             }
         }
 
-        // Only provide clearly labeled local UI preview loans during local development.
+        // Only populate preview loans in local environment so automated tests stay pure
         if (app()->environment('local') && count($catalog) >= 2) {
             $isPreviewLoans = true;
-            $firstBook = $catalog[0];
-            $secondBook = $catalog[1];
+            $borrowable = array_values(array_filter(
+                $catalog,
+                static fn (array $item): bool => in_array($item['jenis_koleksi'], ['buku_komputer', 'buku_umum'], true),
+            ));
+            $firstBook = $borrowable[0] ?? $catalog[0];
+            $secondBook = $borrowable[1] ?? $catalog[1];
 
-            foreach ($catalog as $candidate) {
-                if (in_array($candidate['jenis_koleksi'], ['buku_komputer', 'buku_umum'], true)) {
-                    $firstBook = $candidate;
-                    break;
-                }
-            }
-            foreach ($catalog as $candidate) {
-                if (
-                    $candidate['id_buku'] !== $firstBook['id_buku']
-                    && in_array($candidate['jenis_koleksi'], ['buku_komputer', 'buku_umum'], true)
-                ) {
-                    $secondBook = $candidate;
-                    break;
-                }
-            }
+            $due1 = $today->copy()->addDays(2);
+            $due2 = $today->copy()->addDays(6);
 
             return [
                 [
@@ -345,13 +347,12 @@ class DashboardController extends Controller
                     'judul' => $firstBook['judul'],
                     'pengarang' => $firstBook['pengarang'],
                     'jenis_koleksi' => $firstBook['jenis_koleksi'],
-                    'lokasi_rak' => $firstBook['lokasi_rak'],
                     'cover_image' => $firstBook['cover_image'],
-                    'tanggal_pinjam' => $today->copy()->subDays(5)->toDateString(),
-                    'tanggal_jatuh_tempo' => $today->copy()->addDays(2)->toDateString(),
+                    'tanggal_jatuh_tempo' => $due1->toDateString(),
+                    'kembali_label' => $this->formatDueLabel($due1, 2),
                     'sisa_hari' => 2,
                     'status' => 'dipinjam',
-                    'is_preview' => true,
+                    'is_paling_mendesak' => true,
                 ],
                 [
                     'id_transaksi' => 'PRV-2026-002',
@@ -359,13 +360,12 @@ class DashboardController extends Controller
                     'judul' => $secondBook['judul'],
                     'pengarang' => $secondBook['pengarang'],
                     'jenis_koleksi' => $secondBook['jenis_koleksi'],
-                    'lokasi_rak' => $secondBook['lokasi_rak'],
                     'cover_image' => $secondBook['cover_image'],
-                    'tanggal_pinjam' => $today->copy()->subDay()->toDateString(),
-                    'tanggal_jatuh_tempo' => $today->copy()->addDays(6)->toDateString(),
+                    'tanggal_jatuh_tempo' => $due2->toDateString(),
+                    'kembali_label' => $this->formatDueLabel($due2, 6),
                     'sisa_hari' => 6,
                     'status' => 'dipinjam',
-                    'is_preview' => true,
+                    'is_paling_mendesak' => false,
                 ],
             ];
         }

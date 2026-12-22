@@ -13,60 +13,51 @@ type JacketPalette = {
     meta: string;
 };
 
-const JACKET_PALETTES: readonly JacketPalette[] = [
-    {
-        bg: '#1E3A5F',
-        spine: '#152942',
-        rule: 'rgba(246, 242, 234, 0.28)',
-        text: '#F6F2EA',
-        meta: 'rgba(246, 242, 234, 0.72)',
+// Controlled per-category palettes aligned with SiMPus ink-green & warm paper world
+const CATEGORY_PALETTES: Record<JenisKoleksi, JacketPalette> = {
+    buku_komputer: {
+        bg: '#125849',
+        spine: '#0C3D32',
+        rule: 'rgba(247, 246, 239, 0.28)',
+        text: '#F7F6EF',
+        meta: 'rgba(247, 246, 239, 0.78)',
     },
-    {
-        bg: '#1F4238',
-        spine: '#163028',
-        rule: 'rgba(244, 240, 232, 0.28)',
-        text: '#F4F0E8',
-        meta: 'rgba(244, 240, 232, 0.72)',
+    buku_umum: {
+        bg: '#2B5B53',
+        spine: '#1D3F39',
+        rule: 'rgba(247, 246, 239, 0.28)',
+        text: '#F7F6EF',
+        meta: 'rgba(247, 246, 239, 0.78)',
     },
-    {
-        bg: '#6B2D32',
-        spine: '#4E1F23',
-        rule: 'rgba(247, 241, 235, 0.28)',
-        text: '#F7F1EB',
-        meta: 'rgba(247, 241, 235, 0.74)',
+    referensi: {
+        bg: '#31424A',
+        spine: '#212D33',
+        rule: 'rgba(247, 246, 239, 0.26)',
+        text: '#F7F6EF',
+        meta: 'rgba(247, 246, 239, 0.76)',
     },
-    {
-        bg: '#6A4B22',
-        spine: '#4C3618',
-        rule: 'rgba(248, 244, 235, 0.28)',
-        text: '#F8F4EB',
-        meta: 'rgba(248, 244, 235, 0.74)',
+    jurnal: {
+        bg: '#7D3B2C',
+        spine: '#5A291F',
+        rule: 'rgba(252, 251, 246, 0.28)',
+        text: '#FCFBF6',
+        meta: 'rgba(252, 251, 246, 0.78)',
     },
-    {
-        bg: '#2A3038',
-        spine: '#1D2228',
-        rule: 'rgba(242, 239, 233, 0.26)',
-        text: '#F2EFE9',
-        meta: 'rgba(242, 239, 233, 0.70)',
+    majalah: {
+        bg: '#7E5A23',
+        spine: '#593F18',
+        rule: 'rgba(252, 251, 246, 0.28)',
+        text: '#FCFBF6',
+        meta: 'rgba(252, 251, 246, 0.78)',
     },
-    {
-        bg: '#1D4952',
-        spine: '#14343B',
-        rule: 'rgba(243, 241, 234, 0.28)',
-        text: '#F3F1EA',
-        meta: 'rgba(243, 241, 234, 0.72)',
+    buku_digital: {
+        bg: '#1D4D58',
+        spine: '#14353D',
+        rule: 'rgba(247, 246, 239, 0.28)',
+        text: '#F7F6EF',
+        meta: 'rgba(247, 246, 239, 0.78)',
     },
-];
-
-function getJacketPalette(seed: string): JacketPalette {
-    let hash = 2166136261;
-    for (let i = 0; i < seed.length; i++) {
-        hash ^= seed.charCodeAt(i);
-        hash = Math.imul(hash, 16777619) >>> 0;
-    }
-
-    return JACKET_PALETTES[hash % JACKET_PALETTES.length];
-}
+};
 
 const sizeClasses: Record<BookCoverSize, string> = {
     xs: 'w-11',
@@ -91,33 +82,45 @@ export function BookCover({
     lokasiRak,
     coverImage,
     size = 'md',
+    hideRackCode = false,
+    showUrgentBookmark = false,
     className,
 }: {
     judul: string;
     pengarang: string;
     jenis: JenisKoleksi;
-    lokasiRak: string | null;
+    lokasiRak?: string | null;
     coverImage: string | null;
     size?: BookCoverSize;
+    hideRackCode?: boolean;
+    showUrgentBookmark?: boolean;
     className?: string;
 }) {
     const [failed, setFailed] = useState(false);
     const showImage = Boolean(coverImage) && !failed;
-    const palette = getJacketPalette(`${jenis}:${judul}`);
+    const palette = CATEGORY_PALETTES[jenis];
     const dims = imageDims[size];
     const isCompact = size === 'xs' || size === 'sm';
     const showTopMeta = !isCompact && size !== 'md';
     const showAuthorMeta = !isCompact && size !== 'md';
+    const showBottomRack = !isCompact && !hideRackCode && Boolean(lokasiRak);
 
     return (
         <div
             className={cn(
-                'book-jacket-shadow relative aspect-[2/3] shrink-0 overflow-hidden rounded-[4px]',
+                'book-jacket-shadow relative aspect-[2/3] shrink-0 overflow-hidden rounded-[6px]',
                 sizeClasses[size],
                 className,
             )}
             style={showImage ? undefined : { backgroundColor: palette.bg }}
         >
+            {showUrgentBookmark && (
+                <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 right-2.5 z-10 h-6 w-2.5 rounded-b-[2px] bg-brand-accent shadow-xs"
+                />
+            )}
+
             {showImage ? (
                 <img
                     src={coverImage ?? undefined}
@@ -137,7 +140,7 @@ export function BookCover({
                         aria-hidden="true"
                         className="pointer-events-none absolute inset-y-0 left-0"
                         style={{
-                            width: isCompact ? '3px' : '6px',
+                            width: isCompact ? '3px' : '5px',
                             backgroundColor: palette.spine,
                             borderRight: `1px solid ${palette.rule}`,
                         }}
@@ -149,13 +152,13 @@ export function BookCover({
                             isCompact
                                 ? 'p-1.5 pl-2.5'
                                 : size === 'md'
-                                  ? 'p-2.5 pl-3.5'
+                                  ? 'p-2.5 pl-3'
                                   : 'p-4 pl-5',
                         )}
                     >
                         {showTopMeta && (
                             <span
-                                className="truncate font-mono text-[11px] leading-tight"
+                                className="truncate text-[11px] font-medium"
                                 style={{ color: palette.meta }}
                             >
                                 {getJenisKoleksiLabel(jenis)}
@@ -181,14 +184,14 @@ export function BookCover({
                             )}
                             <span
                                 className={cn(
-                                    'font-editorial leading-[1.18] font-medium',
+                                    'font-display leading-[1.15] font-semibold',
                                     size === 'xs' &&
                                         'line-clamp-3 text-[8px] leading-tight',
                                     size === 'sm' &&
                                         'line-clamp-3 text-[9px] leading-tight',
-                                    size === 'md' && 'line-clamp-4 text-[12px]',
+                                    size === 'md' && 'line-clamp-4 text-[11px]',
                                     size === 'shelf' &&
-                                        'line-clamp-4 text-[15px] sm:text-base',
+                                        'line-clamp-4 text-[15px]',
                                     size === 'lg' && 'line-clamp-5 text-lg',
                                 )}
                             >
@@ -196,7 +199,7 @@ export function BookCover({
                             </span>
                             {showAuthorMeta && (
                                 <span
-                                    className="line-clamp-1 text-[11px] leading-tight"
+                                    className="line-clamp-1 text-xs leading-tight"
                                     style={{ color: palette.meta }}
                                 >
                                     {pengarang}
@@ -204,17 +207,15 @@ export function BookCover({
                             )}
                         </div>
 
-                        {!isCompact && (
+                        {showBottomRack && (
                             <div
-                                className="flex items-center justify-between gap-2 pt-2 font-mono text-[10px] tabular-nums"
+                                className="truncate pt-2 text-[11px] font-medium tabular-nums"
                                 style={{
                                     borderTop: `1px solid ${palette.rule}`,
                                     color: palette.meta,
                                 }}
                             >
-                                <span className="truncate">
-                                    {lokasiRak ?? 'DIGITAL'}
-                                </span>
+                                {lokasiRak}
                             </div>
                         )}
                     </div>

@@ -185,7 +185,7 @@ export function InternalUserMenuContent({ internal }: InternalProps) {
                         <span className="truncate text-sm font-medium text-foreground">
                             {internal.nama_lengkap}
                         </span>
-                        <span className="truncate font-mono text-xs text-muted-foreground tabular-nums">
+                        <span className="truncate text-xs text-muted-foreground tabular-nums">
                             {internal.nip} · {roleLabel}
                         </span>
                     </div>
