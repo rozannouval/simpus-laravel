@@ -2,24 +2,57 @@ import { useCallback } from 'react';
 
 export type GetInitialsFn = (fullName: string) => string;
 
-function getInitial(name: string): string {
-    return Array.from(name)[0] ?? '';
+const ACADEMIC_PREFIXES = new Set([
+    'dr',
+    'drs',
+    'dra',
+    'prof',
+    'ir',
+    'h',
+    'hj',
+    'kh',
+]);
+
+function cleanToken(token: string): string {
+    return token.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+}
+
+function getInitial(word: string): string {
+    return Array.from(word)[0] ?? '';
 }
 
 export function useInitials(): GetInitialsFn {
     return useCallback((fullName: string): string => {
-        const names = fullName.trim().split(/\s+/u).filter(Boolean);
+        const withoutParens = fullName.replace(/\([^)]*\)/gu, ' ');
+        const withoutDegreeSuffix =
+            withoutParens.split(',')[0] ?? withoutParens;
 
-        if (names.length === 0) {
+        const rawTokens = withoutDegreeSuffix
+            .trim()
+            .split(/\s+/u)
+            .map(cleanToken)
+            .filter(Boolean);
+
+        let tokens = rawTokens;
+        if (tokens.length >= 3) {
+            const stripped = tokens.filter(
+                (t) => !ACADEMIC_PREFIXES.has(t.toLowerCase()),
+            );
+            if (stripped.length > 0) {
+                tokens = stripped;
+            }
+        }
+
+        if (tokens.length === 0) {
             return '';
         }
 
-        if (names.length === 1) {
-            return getInitial(names[0]).toUpperCase();
+        if (tokens.length === 1) {
+            return getInitial(tokens[0]).toUpperCase();
         }
 
-        const firstInitial = getInitial(names[0]);
-        const lastInitial = getInitial(names[names.length - 1]);
+        const firstInitial = getInitial(tokens[0]);
+        const lastInitial = getInitial(tokens[tokens.length - 1]);
 
         return `${firstInitial}${lastInitial}`.toUpperCase();
     }, []);

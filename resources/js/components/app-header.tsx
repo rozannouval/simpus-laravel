@@ -1,20 +1,24 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, Home, UserRound } from 'lucide-react';
+import { BookOpen, FileSpreadsheet, Home, UserRound } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { UserMenuContent } from '@/components/user-menu-content';
+import {
+    InternalUserMenuContent,
+    UserMenuContent,
+} from '@/components/user-menu-content';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import { dashboard as internalDashboard } from '@/routes/internal';
 import { index as katalogIndex } from '@/routes/katalog';
+import { index as imporIndex } from '@/routes/petugas/impor-anggota';
 import { edit as profileEdit } from '@/routes/profile';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
@@ -22,7 +26,7 @@ type Props = {
     breadcrumbs?: BreadcrumbItem[];
 };
 
-const desktopNavItems: NavItem[] = [
+const memberDesktopNavItems: NavItem[] = [
     {
         title: 'Beranda',
         href: dashboard(),
@@ -35,7 +39,7 @@ const desktopNavItems: NavItem[] = [
     },
 ];
 
-const mobileNavItems: NavItem[] = [
+const memberMobileNavItems: NavItem[] = [
     {
         title: 'Beranda',
         href: dashboard(),
@@ -53,26 +57,67 @@ const mobileNavItems: NavItem[] = [
     },
 ];
 
+function getShortName(fullName: string): string {
+    const cleaned = fullName.replace(/\([^)]*\)/gu, '').trim();
+    return cleaned.split(/\s+/u)[0] ?? '';
+}
+
 export function AppHeader({ breadcrumbs = [] }: Props) {
     const { auth } = usePage().props;
     const getInitials = useInitials();
     const { isCurrentOrParentUrl } = useCurrentUrl();
 
+    const isInternal = Boolean(auth.internal && !auth.user);
+    const homeHref = isInternal ? internalDashboard() : dashboard();
+    const activeName =
+        auth.user?.nama_lengkap ?? auth.internal?.nama_lengkap ?? '';
+    const shortName = getShortName(activeName);
+
+    const desktopNavItems: NavItem[] = isInternal
+        ? [
+              {
+                  title: 'Beranda',
+                  href: internalDashboard(),
+                  icon: Home,
+              },
+              ...(auth.internal?.permissions.can_import_anggota
+                  ? [
+                        {
+                            title: 'Impor BAAK',
+                            href: imporIndex(),
+                            icon: FileSpreadsheet,
+                        },
+                    ]
+                  : []),
+          ]
+        : memberDesktopNavItems;
+
+    const mobileNavItems: NavItem[] = isInternal
+        ? desktopNavItems
+        : memberMobileNavItems;
+
+    const mobileGridCols =
+        mobileNavItems.length === 1
+            ? 'grid-cols-1'
+            : mobileNavItems.length === 2
+              ? 'grid-cols-2'
+              : 'grid-cols-3';
+
     return (
         <>
-            <header className="sticky top-0 z-30 border-b border-border bg-card">
-                <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
-                    <div className="flex items-center gap-6">
+            <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur-sm">
+                <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+                    <div className="flex min-w-0 items-center gap-8">
                         <Link
-                            href={dashboard()}
+                            href={homeHref}
                             prefetch
-                            className="flex shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            className="flex shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                         >
                             <AppLogo />
                         </Link>
 
                         <nav
-                            className="hidden items-center gap-1 lg:flex"
+                            className="hidden h-16 items-center gap-1 lg:flex"
                             aria-label="Navigasi utama"
                         >
                             {desktopNavItems.map((item) => {
@@ -86,48 +131,54 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                             active ? 'page' : undefined
                                         }
                                         className={cn(
-                                            'inline-flex h-9 items-center gap-2 rounded-md px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                                            'relative inline-flex h-16 items-center px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                                             active
-                                                ? 'bg-accent text-accent-foreground'
-                                                : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                                                ? 'text-foreground'
+                                                : 'text-muted-foreground hover:text-foreground',
                                         )}
                                     >
-                                        {item.icon && (
-                                            <item.icon
-                                                className="size-4 shrink-0"
+                                        <span>{item.title}</span>
+                                        {active && (
+                                            <span
                                                 aria-hidden="true"
+                                                className="absolute inset-x-3 bottom-0 h-[2px] rounded-t-full bg-primary"
                                             />
                                         )}
-                                        <span>{item.title}</span>
                                     </Link>
                                 );
                             })}
                         </nav>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center">
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button
-                                    variant="ghost"
-                                    size="icon"
+                                <button
+                                    type="button"
                                     aria-label="Menu akun"
                                     data-test="account-menu-trigger"
-                                    className="size-9 rounded-full"
+                                    className="inline-flex items-center gap-2.5 rounded-full py-1 pr-1 pl-1 transition-colors hover:bg-secondary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:pr-2.5"
                                 >
                                     <Avatar className="size-8 overflow-hidden rounded-full border border-border">
-                                        <AvatarFallback className="bg-accent text-xs font-semibold text-accent-foreground">
-                                            {getInitials(
-                                                auth.user?.nama_lengkap ?? '',
-                                            )}
+                                        <AvatarFallback className="bg-secondary text-xs font-medium text-foreground">
+                                            {getInitials(activeName)}
                                         </AvatarFallback>
                                     </Avatar>
-                                </Button>
+                                    {shortName && (
+                                        <span className="hidden max-w-28 truncate text-sm font-medium text-foreground sm:inline">
+                                            {shortName}
+                                        </span>
+                                    )}
+                                </button>
                             </DropdownMenuTrigger>
-                            <DropdownMenuContent className="w-60" align="end">
-                                {auth.user && (
+                            <DropdownMenuContent className="w-64" align="end">
+                                {auth.user ? (
                                     <UserMenuContent user={auth.user} />
-                                )}
+                                ) : auth.internal ? (
+                                    <InternalUserMenuContent
+                                        internal={auth.internal}
+                                    />
+                                ) : null}
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </div>
@@ -136,17 +187,19 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
 
             {breadcrumbs.length > 1 && (
                 <div className="border-b border-border bg-card/60">
-                    <div className="mx-auto flex h-11 w-full max-w-7xl items-center px-4 text-muted-foreground sm:px-6">
+                    <div className="mx-auto flex h-10 w-full max-w-7xl items-center px-4 text-muted-foreground sm:px-6 lg:px-8">
                         <Breadcrumbs breadcrumbs={breadcrumbs} />
                     </div>
                 </div>
             )}
 
             <nav
-                className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card lg:hidden"
+                className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
                 aria-label="Navigasi seluler"
             >
-                <div className="mx-auto grid h-16 max-w-md grid-cols-3">
+                <div
+                    className={cn('mx-auto grid h-16 max-w-md', mobileGridCols)}
+                >
                     {mobileNavItems.map((item) => {
                         const active = isCurrentOrParentUrl(item.href);
 
@@ -156,15 +209,22 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                 href={item.href}
                                 aria-current={active ? 'page' : undefined}
                                 className={cn(
-                                    'flex flex-col items-center justify-center gap-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                                    'relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                                     active
                                         ? 'text-primary'
                                         : 'text-muted-foreground hover:text-foreground',
                                 )}
                             >
+                                {active && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute inset-x-6 top-0 h-[2px] rounded-b-full bg-primary"
+                                    />
+                                )}
                                 {item.icon && (
                                     <item.icon
-                                        className="size-5 shrink-0"
+                                        className="size-4 shrink-0"
+                                        strokeWidth={1.75}
                                         aria-hidden="true"
                                     />
                                 )}

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\PenggunaInternal;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -29,11 +30,13 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register closed-by-default gates until D01 establishes internal staff identity.
+     * Register authorization gates for internal staff and leadership roles.
      */
     protected function configureGates(): void
     {
-        Gate::define('impor-anggota', static fn (): bool => false);
+        Gate::define('impor-anggota', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && $user->isPetugas());
+        Gate::define('kelola-perpustakaan', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && $user->isPetugas());
+        Gate::define('akses-laporan-pimpinan', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && ($user->isPetugas() || $user->isPimpinan()));
     }
 
     /**

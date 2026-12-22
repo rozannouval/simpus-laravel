@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Anggota;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -65,6 +66,10 @@ class FortifyServiceProvider extends ServiceProvider
                 return null;
             }
 
+            if (Auth::guard('internal')->check()) {
+                Auth::guard('internal')->logout();
+            }
+
             return $anggota;
         });
     }
@@ -88,6 +93,14 @@ class FortifyServiceProvider extends ServiceProvider
             $identifier = $request->input(Fortify::username());
             $normalized = is_string($identifier) ? trim($identifier) : '';
             $throttleKey = Str::transliterate(Str::lower($normalized).'|'.$request->ip());
+
+            return Limit::perMinute(5)->by($throttleKey);
+        });
+
+        RateLimiter::for('internal-login', function (Request $request) {
+            $identifier = $request->input('nip');
+            $normalized = is_string($identifier) ? trim($identifier) : '';
+            $throttleKey = Str::transliterate('internal|'.Str::lower($normalized).'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

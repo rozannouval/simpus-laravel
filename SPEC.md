@@ -201,13 +201,13 @@ Rating, ulasan, progres baca, anotasi, bookmark, DRM, akses luring berbatas wakt
 
 ## 5. F09 · Desain dan perilaku layar
 
-**Arah visual** — Gunakan identitas perpustakaan kampus. Utamakan judul, penulis, kode rak dan tanggal. Sampul berasio 2:3 dengan ukuran tetap serta pengganti tipografis jika hilang. Jadikan garis pemisah, jarak, dan skala huruf sebagai pembentuk hierarki. Hindari panel di dalam panel, gradien dekoratif, icon acak, statistik palsu, sapaan panjang, dan tombol yang tidak melakukan apa pun.
+**Arah visual (keputusan pemilik proyek · 22 Desember 2026)** — Frontend tidak wajib mengikuti mockup visual dokumen dosen (dokumen dosen tetap menjadi acuan kebutuhan bisnis, fitur, aktor, dan struktur database). Gunakan arah **Modern Academic Digital Library**: tenang, editorial, fokus pada konten perpustakaan, light mode sebagai tampilan utama dengan dark mode sebagai preferensi opsional di menu akun. Pakai palet kertas arsip hangat (`#F7F5F0` / `#FCFBF8` / tinta `#1A1917` / aksen biru Prusia `#1E3A5F`) untuk mode terang dan grafit hangat (`#141311` / `#1C1A17`) untuk mode gelap. Padukan tipografi editorial `Newsreader`, antarmuka `Instrument Sans`, dan monospace `IBM Plex Mono` untuk angka/kode rak/ISBN. Utamakan sampul buku 2:3 sebagai momen visual utama. Hindari kartu tiga kolom generik, kartu berlapis, gradien dekoratif, emoji antarmuka, statistik palsu, jargon teknis developer pada UI pengguna, dan tombol tanpa fungsi.
 
 | Layar | Prioritas isi dan interaksi yang harus selesai |
 | --- | --- |
 | Masuk | Form ringkas, tampilkan atau sembunyikan sandi, kirim lewat Enter, status pengiriman, kesalahan terkait input, bantuan akses kampus. Jangan sisakan tautan pendaftaran kosong. |
 | Navigasi | Desktop menampilkan identitas SiMPus, tujuan utama sesuai peran, indikator aktif dan avatar kanan atas. Di HP, navigasi anggota memuat Beranda, Katalog, Pindai dan Pinjaman. Profil tetap mudah dicapai. Navigasi petugas memakai sidebar yang dapat dilipat. |
-| Menu akun | Avatar atau inisial membuka dropdown berisi nama, peran, Profil, Keamanan, pemisah dan Keluar. Tidak ada tombol Keluar langsung di navbar. Tab mencapai pemicu, Enter membuka, panah memilih, Escape menutup dan mengembalikan fokus. Klik di luar menutup. Di HP gunakan menu atau sheet dengan tindakan setara. |
+| Menu akun | Avatar atau inisial membuka dropdown berisi identitas pengguna (nama, NIM/NIP, peran), Profil saya, Keamanan akun, Preferensi tampilan (Terang/Gelap/Sistem), pemisah dan Keluar. Tidak ada tombol Keluar langsung di navbar. Tab mencapai pemicu, Enter membuka, panah memilih, Escape menutup dan mengembalikan fokus. Klik di luar menutup. Di HP gunakan menu atau sheet dengan tindakan setara. |
 | Beranda anggota | Pinjaman paling dekat jatuh tempo, akses ke pencarian dan pindai, ringkasan antrean/denda yang benar-benar ada. Saat kosong, ajak mencari buku. |
 | Katalog dan detail | Judul panjang terbaca, badge stok disertai teks, filter tetap ketika kembali dari detail. Tampilkan lokasi rak dan tindakan yang sesuai, termasuk antre jika habis. |
 | Pindai dan bukti | Jangan meminta kamera saat beranda dimuat. Setelah pindai tampilkan ringkasan serta tombol konfirmasi yang menyebut jumlah buku. Selesai mengarah ke bukti dan Pinjaman saya. |
@@ -220,7 +220,7 @@ Rating, ulasan, progres baca, anotasi, bookmark, DRM, akses luring berbatas wakt
 
 
 - Tampilan utama anggota mengutamakan **Cari buku**, **Scan QR**, dan **Pinjaman saya**. Pada HP selebar 360 px, tombol konfirmasi dan nominal tetap terlihat tanpa gulir horizontal.
-- Gunakan kartu dengan sampul untuk katalog, tabel dengan filter untuk petugas, serta grafik dan ringkasan angka untuk pimpinan. Rekomendasi BAB V adalah biru `#2563EB`, hijau `#10B981`, aksen `#F59E0B`, latar `#F8FAFC`, teks `#1E293B`. Uji kontras setiap pasangan.
+- Gunakan sampul buku berasio 2:3 untuk rak editorial dan katalog, tabel dengan filter untuk petugas, serta ringkasan angka dan grafik terukur untuk pimpinan. Uji kontras setiap pasangan teks terhadap latar (≥ 4.5:1).
 - Sediakan label teks selain warna, fokus keyboard yang terlihat, status memuat, hasil kosong, pesan gagal dan cara mencoba ulang. Saat koneksi terputus setelah konfirmasi, periksa riwayat sebelum memulai pinjaman baru.
 - Gunakan Bahasa Indonesia, tanggal yang tidak ambigu dan rupiah. Usulan zona waktu adalah `Asia/Jakarta`, konsisten pada server, tes, dan tampilan.
 

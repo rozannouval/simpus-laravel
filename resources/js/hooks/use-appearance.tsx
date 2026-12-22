@@ -46,10 +46,25 @@ const applyTheme = (appearance: Appearance): void => {
         return;
     }
 
+    const root = document.documentElement;
     const isDark = isDarkMode(appearance);
 
-    document.documentElement.classList.toggle('dark', isDark);
-    document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+    // Prevent mid-transition color flashes (e.g. light text over white card)
+    const disableTransitions = document.createElement('style');
+    disableTransitions.textContent =
+        '*, *::before, *::after { transition: none !important; }';
+    document.head.appendChild(disableTransitions);
+
+    root.classList.toggle('dark', isDark);
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+
+    // Force style recalculation, then remove temporary override on next frame
+    void window.getComputedStyle(root).color;
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            disableTransitions.remove();
+        });
+    });
 };
 
 const subscribe = (callback: () => void) => {

@@ -7,10 +7,15 @@ use App\Domain\Impor\ImporAnggotaParser;
 use App\Domain\Impor\KlasifikasiPratinjauAnggota;
 use App\Http\Controllers\Controller;
 use App\Models\Anggota;
+use App\Models\PenggunaInternal;
+use App\Services\Impor\KonfirmasiDuplikatException;
+use App\Services\Impor\PratinjauUsangException;
+use App\Services\Impor\SinkronisasiAnggotaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -85,6 +90,7 @@ class ImporAnggotaController extends Controller
         Request $request,
         ImporAnggotaParser $parser,
         KlasifikasiPratinjauAnggota $klasifikator,
+        SinkronisasiAnggotaService $sinkronisasi,
     ): RedirectResponse {
         $request->validate([
             'file' => ['required', 'file', 'max:5120', 'extensions:csv,xlsx'],
@@ -109,7 +115,15 @@ class ImporAnggotaController extends Controller
                 : ($realPath !== false ? $realPath : '');
 
             $parsed = $parser->parse($parsePath, $extension);
-            $klasifikasi = $klasifikator->klasifikasikan($parsed, []);
+            $hasTable = $this->hasAnggotaTable();
+
+            if ($hasTable && $parsed->kesalahanFile === []) {
+                $klasifikasi = $sinkronisasi->buatPratinjauDariDb($parsed);
+                $snapshotHash = $klasifikasi['snapshot_hash'];
+            } else {
+                $klasifikasi = $klasifikator->klasifikasikan($parsed, []);
+                $snapshotHash = '';
+            }
         } finally {
             if ($fullTempPath !== null && is_file($fullTempPath)) {
                 @unlink($fullTempPath);
@@ -124,6 +138,7 @@ class ImporAnggotaController extends Controller
             'token' => (string) Str::uuid(),
             'operator_id' => $operatorId,
             'file_hash' => $fileHash,
+            'snapshot_hash' => $snapshotHash,
             'nama_file' => $originalName,
             'format' => $extension,
             'dibuat_pada' => $now->toIso8601String(),
@@ -139,7 +154,7 @@ class ImporAnggotaController extends Controller
         return to_route('petugas.impor-anggota.index');
     }
 
-    public function konfirmasi(Request $request): RedirectResponse
+    public function konfirmasi(Request $request, SinkronisasiAnggotaService $sinkronisasi): RedirectResponse
     {
         $token = (string) $request->input('token', '');
         $state = $this->validSessionState($request, $request->session()->get(self::SESSION_KEY));
@@ -156,14 +171,42 @@ class ImporAnggotaController extends Controller
                 ->setStatusCode(422);
         }
 
-        // Hapus token sekali pakai; sinkronisasi MySQL dijalankan pada T10 setelah T03 tersedia.
+        if (! $this->hasAnggotaTable()) {
+            $request->session()->forget(self::SESSION_KEY);
+            $request->session()->flash('impor_anggota_hasil', [
+                'referensi' => 'SIM-IMP-'.strtoupper(Str::random(8)),
+                'waktu' => Carbon::now('Asia/Jakarta')->format('d M Y H:i').' WIB',
+                'status_simpan' => 'simulasi_belum_disimpan',
+                'pesan' => 'Seluruh baris lulus validasi pratinjau. Tabel anggota belum tersedia pada koneksi aktif.',
+                'ringkasan' => $state['ringkasan'],
+            ]);
+
+            return to_route('petugas.impor-anggota.index');
+        }
+
+        $internal = $request->user('internal');
+
+        try {
+            $hasil = $sinkronisasi->konfirmasi(
+                previewState: $state,
+                operatorInternalId: $internal instanceof PenggunaInternal ? $internal->id_pengguna : null,
+                ipAddress: $request->ip(),
+            );
+        } catch (PratinjauUsangException|KonfirmasiDuplikatException $e) {
+            $request->session()->forget(self::SESSION_KEY);
+
+            return to_route('petugas.impor-anggota.index')
+                ->withErrors(['konfirmasi' => $e->getMessage()])
+                ->setStatusCode(422);
+        }
+
         $request->session()->forget(self::SESSION_KEY);
         $request->session()->flash('impor_anggota_hasil', [
-            'referensi' => 'SIM-IMP-'.strtoupper(Str::random(8)),
+            'referensi' => $hasil['referensi'],
             'waktu' => Carbon::now('Asia/Jakarta')->format('d M Y H:i').' WIB',
-            'status_simpan' => 'simulasi_belum_disimpan',
-            'pesan' => 'Seluruh baris lulus validasi pratinjau. Penulisan ke database belum dijalankan karena basis data uji (T03) dan sinkronisasi (T10) belum aktif.',
-            'ringkasan' => $state['ringkasan'],
+            'status_simpan' => 'tersimpan',
+            'pesan' => 'Sinkronisasi data anggota berhasil disimpan dalam satu transaksi atomik.',
+            'ringkasan' => $hasil['ringkasan'],
         ]);
 
         return to_route('petugas.impor-anggota.index');
@@ -216,8 +259,17 @@ class ImporAnggotaController extends Controller
 
     private function operatorId(Request $request): string
     {
-        $user = $request->user();
+        $user = $request->user('internal') ?? $request->user();
+
+        if ($user instanceof PenggunaInternal) {
+            return $user->id_pengguna;
+        }
 
         return $user instanceof Anggota ? $user->id_anggota : '';
+    }
+
+    private function hasAnggotaTable(): bool
+    {
+        return Schema::hasTable('anggota');
     }
 }

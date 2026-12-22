@@ -3,6 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="theme-color" content="#f7f5f0">
 
         {{-- Inline script to apply theme preference immediately without flashing --}}
         <script>
@@ -22,11 +23,11 @@
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
             html {
-                background-color: #f8fafc;
+                background-color: #f7f5f0;
             }
 
             html.dark {
-                background-color: #0f172a;
+                background-color: #141311;
             }
         </style>
 

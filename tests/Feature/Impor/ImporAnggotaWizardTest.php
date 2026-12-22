@@ -1,8 +1,8 @@
 <?php
 
 use App\Models\Anggota;
+use App\Models\PenggunaInternal;
 use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Gate;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -25,42 +25,64 @@ function makeImporTestMember(string $jenis = 'mahasiswa'): Anggota
     return $anggota;
 }
 
-test('guests are redirected to login and regular members are forbidden on all import routes', function () {
-    $this->get('/petugas/impor-anggota')->assertRedirect('/login');
+function makeImporTestInternal(string $role = 'petugas', bool $aktif = true): PenggunaInternal
+{
+    $pengguna = new PenggunaInternal;
+    $pengguna->forceFill([
+        'id_pengguna' => $role === 'pimpinan' ? 'PMP-UJI-01' : 'PTG-UJI-01',
+        'nip' => $role === 'pimpinan' ? '1978999' : '1990999',
+        'nama_lengkap' => $role === 'pimpinan' ? 'Pimpinan Uji' : 'Petugas Uji',
+        'email' => $role === 'pimpinan' ? 'pimpinan.uji@example.invalid' : 'petugas.uji@example.invalid',
+        'role' => $role,
+        'status_aktif' => $aktif,
+        'password_hash' => '$2y$04$examplehashnotrealnotrealnotrealnotrealnotrealnotre',
+    ]);
+    $pengguna->exists = true;
+
+    return $pengguna;
+}
+
+test('guests are redirected to internal login and members or pimpinan are forbidden on all import routes', function () {
+    $this->get('/petugas/impor-anggota')->assertRedirect('/internal/login');
 
     $mhs = makeImporTestMember('mahasiswa');
     $dsn = makeImporTestMember('dosen');
 
     foreach ([$mhs, $dsn] as $actor) {
-        $this->actingAs($actor)->get('/petugas/impor-anggota')->assertForbidden();
-        $this->actingAs($actor)->get('/petugas/impor-anggota/template/csv')->assertForbidden();
-        $this->actingAs($actor)->post('/petugas/impor-anggota/pratinjau')->assertForbidden();
-        $this->actingAs($actor)->post('/petugas/impor-anggota/konfirmasi')->assertForbidden();
-        $this->actingAs($actor)->post('/petugas/impor-anggota/batal')->assertForbidden();
+        $this->actingAs($actor, 'web')->get('/petugas/impor-anggota')->assertForbidden();
+        $this->actingAs($actor, 'web')->get('/petugas/impor-anggota/template/csv')->assertForbidden();
+        $this->actingAs($actor, 'web')->post('/petugas/impor-anggota/pratinjau')->assertForbidden();
+        $this->actingAs($actor, 'web')->post('/petugas/impor-anggota/konfirmasi')->assertForbidden();
+        $this->actingAs($actor, 'web')->post('/petugas/impor-anggota/batal')->assertForbidden();
     }
+
+    $pimpinan = makeImporTestInternal('pimpinan', true);
+    $this->actingAs($pimpinan, 'internal')->get('/petugas/impor-anggota')->assertForbidden();
+    $this->actingAs($pimpinan, 'internal')->get('/petugas/impor-anggota/template/csv')->assertForbidden();
+    $this->actingAs($pimpinan, 'internal')->post('/petugas/impor-anggota/pratinjau')->assertForbidden();
+    $this->actingAs($pimpinan, 'internal')->post('/petugas/impor-anggota/konfirmasi')->assertForbidden();
+    $this->actingAs($pimpinan, 'internal')->post('/petugas/impor-anggota/batal')->assertForbidden();
 });
 
-test('authorized simulated operator can download CSV and XLSX templates', function () {
-    Gate::define('impor-anggota', static fn (): bool => true);
-    $operator = makeImporTestMember('dosen');
+test('active petugas can download CSV and XLSX templates', function () {
+    $petugas = makeImporTestInternal('petugas', true);
 
-    $csvRes = $this->actingAs($operator)->get('/petugas/impor-anggota/template/csv');
+    $csvRes = $this->actingAs($petugas, 'internal')->get('/petugas/impor-anggota/template/csv');
     $csvRes->assertOk();
     expect($csvRes->headers->get('content-type'))->toContain('text/csv');
     expect($csvRes->getContent())->toContain('001234');
 
-    $xlsxRes = $this->actingAs($operator)->get('/petugas/impor-anggota/template/xlsx');
+    $xlsxRes = $this->actingAs($petugas, 'internal')->get('/petugas/impor-anggota/template/xlsx');
     $xlsxRes->assertOk();
     expect($xlsxRes->headers->get('content-type'))->toContain('spreadsheetml.sheet');
     expect(strlen((string) $xlsxRes->getContent()))->toBeGreaterThan(100);
 });
 
 test('U21 mixed CSV preview counts all rows, blocks confirm, downloads safe errors, and cancels cleanly', function () {
-    Gate::define('impor-anggota', static fn (): bool => true);
-    $operator = makeImporTestMember('dosen');
+    $petugas = makeImporTestInternal('petugas', true);
 
     // Lompat langsung ke konfirmasi tanpa pratinjau wajib ditolak
-    $this->actingAs($operator)
+    $this->actingAs($petugas, 'internal')
         ->post('/petugas/impor-anggota/konfirmasi', ['token' => 'palsu'])
         ->assertStatus(422);
 
@@ -71,11 +93,11 @@ test('U21 mixed CSV preview counts all rows, blocks confirm, downloads safe erro
     ]);
     $file = UploadedFile::fake()->createWithContent('campuran.csv', $csv);
 
-    $this->actingAs($operator)
+    $this->actingAs($petugas, 'internal')
         ->post('/petugas/impor-anggota/pratinjau', ['file' => $file])
         ->assertRedirect('/petugas/impor-anggota');
 
-    $this->actingAs($operator)
+    $this->actingAs($petugas, 'internal')
         ->get('/petugas/impor-anggota')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -89,20 +111,20 @@ test('U21 mixed CSV preview counts all rows, blocks confirm, downloads safe erro
     $token = session('impor_anggota_pratinjau.token');
     expect($token)->toBeString();
 
-    $this->actingAs($operator)
+    $this->actingAs($petugas, 'internal')
         ->post('/petugas/impor-anggota/konfirmasi', ['token' => $token])
         ->assertStatus(422);
 
-    $errCsvRes = $this->actingAs($operator)
+    $errCsvRes = $this->actingAs($petugas, 'internal')
         ->post('/petugas/impor-anggota/unduh-kesalahan');
     $errCsvRes->assertOk();
     expect($errCsvRes->getContent())->toContain('baris_sumber');
 
-    $this->actingAs($operator)
+    $this->actingAs($petugas, 'internal')
         ->post('/petugas/impor-anggota/batal')
         ->assertRedirect('/petugas/impor-anggota');
 
-    $this->actingAs($operator)
+    $this->actingAs($petugas, 'internal')
         ->get('/petugas/impor-anggota')
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page

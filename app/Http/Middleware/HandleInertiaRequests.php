@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\Anggota;
+use App\Models\PenggunaInternal;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -36,21 +37,33 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
-        $user = $request->user();
+        $anggota = $request->user('web');
+        $internal = $request->user('internal');
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $user instanceof Anggota ? [
-                    'id_anggota' => $user->id_anggota,
-                    'nim_nip' => $user->nim_nip,
-                    'nama_lengkap' => $user->nama_lengkap,
-                    'jenis_anggota' => $user->jenis_anggota,
-                    'status_aktif' => $user->isAktif(),
+                'user' => $anggota instanceof Anggota ? [
+                    'id_anggota' => $anggota->id_anggota,
+                    'nim_nip' => $anggota->nim_nip,
+                    'nama_lengkap' => $anggota->nama_lengkap,
+                    'jenis_anggota' => $anggota->jenis_anggota,
+                    'status_aktif' => $anggota->isAktif(),
                     'permissions' => [
-                        'can_borrow' => $user->isAktif(),
+                        'can_borrow' => $anggota->isAktif(),
                         'is_staff' => false,
+                    ],
+                ] : null,
+                'internal' => $internal instanceof PenggunaInternal ? [
+                    'id_pengguna' => $internal->id_pengguna,
+                    'nip' => $internal->nip,
+                    'nama_lengkap' => $internal->nama_lengkap,
+                    'role' => $internal->role,
+                    'status_aktif' => $internal->isAktif(),
+                    'permissions' => [
+                        'can_import_anggota' => $internal->isAktif() && $internal->isPetugas(),
+                        'is_read_only' => $internal->isPimpinan(),
                     ],
                 ] : null,
             ],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Anggota;
+use App\Models\PenggunaInternal;
 
 return [
 
@@ -42,6 +43,10 @@ return [
             'driver' => 'session',
             'provider' => 'anggota',
         ],
+        'internal' => [
+            'driver' => 'session',
+            'provider' => 'pengguna_internal',
+        ],
     ],
 
     /*
@@ -65,6 +70,10 @@ return [
         'anggota' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', Anggota::class),
+        ],
+        'pengguna_internal' => [
+            'driver' => 'eloquent',
+            'model' => PenggunaInternal::class,
         ],
     ],
 

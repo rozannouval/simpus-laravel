@@ -30,6 +30,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { dashboard as internalDashboard } from '@/routes/internal';
 import {
     batal,
     index as imporIndex,
@@ -639,6 +640,10 @@ export default function ImporAnggotaPage({
 
 ImporAnggotaPage.layout = {
     breadcrumbs: [
+        {
+            title: 'Beranda',
+            href: internalDashboard(),
+        },
         {
             title: 'Impor Anggota',
             href: imporIndex(),

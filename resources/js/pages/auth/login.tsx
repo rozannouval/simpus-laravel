@@ -1,10 +1,11 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { login as internalLogin } from '@/routes/internal';
 import { store } from '@/routes/login';
 
 type Props = {
@@ -67,6 +68,15 @@ export default function Login({ status }: Props) {
                             petugas perpustakaan STMIK-MI dengan membawa kartu
                             identitas kampus.
                         </p>
+
+                        <div className="text-center">
+                            <Link
+                                href={internalLogin()}
+                                className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                            >
+                                Petugas atau Pimpinan? Masuk portal internal
+                            </Link>
+                        </div>
                     </div>
                 )}
             </Form>

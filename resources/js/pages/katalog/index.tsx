@@ -1,7 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import {
     BookOpen,
-    Info,
     LayoutGrid,
     List,
     MapPin,
@@ -11,6 +10,7 @@ import {
 import { type FormEvent, useState } from 'react';
 import { BookCard } from '@/components/simpus/book-card';
 import { BookCover } from '@/components/simpus/book-cover';
+import { BookDetailDialog } from '@/components/simpus/book-detail-dialog';
 import {
     DataTable,
     type DataTableColumn,
@@ -22,16 +22,7 @@ import {
     getKoleksiStatusInfo,
     StatusBadge,
 } from '@/components/simpus/status-badge';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -152,7 +143,7 @@ export default function KatalogIndex({
             header: 'Lokasi rak',
             className: 'whitespace-nowrap',
             cell: (item) => (
-                <span className="inline-flex items-center gap-1 text-sm font-medium text-foreground tabular-nums">
+                <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-foreground tabular-nums">
                     <MapPin
                         className="size-3.5 text-muted-foreground"
                         aria-hidden="true"
@@ -173,7 +164,7 @@ export default function KatalogIndex({
                             variant={status.variant}
                             label={status.label}
                         />
-                        <span className="text-xs text-muted-foreground tabular-nums">
+                        <span className="font-mono text-xs text-muted-foreground tabular-nums">
                             {status.stockText}
                         </span>
                     </div>
@@ -197,43 +188,39 @@ export default function KatalogIndex({
         },
     ];
 
-    const selectedStatus = selectedItem
-        ? getKoleksiStatusInfo(selectedItem)
-        : null;
-
     return (
         <>
             <Head title="Katalog Koleksi" />
 
-            <div className="flex flex-col gap-6">
+            <div className="flex flex-col gap-8">
                 <PageHeader
                     title="Katalog koleksi"
-                    description="Temukan buku, referensi, terbitan berkala, dan koleksi digital beserta lokasi rak dan status stok."
+                    description="Temukan buku, referensi, terbitan berkala, dan koleksi digital beserta lokasi rak dan ketersediaannya."
+                    meta={
+                        isSyntheticDemo
+                            ? `Menampilkan ${totalKeseluruhan} koleksi contoh pengembangan`
+                            : `${totalKeseluruhan} judul terdaftar`
+                    }
                 />
-
-                {isSyntheticDemo && (
-                    <Alert>
-                        <Info aria-hidden="true" />
-                        <AlertTitle>Data contoh sintetis</AlertTitle>
-                        <AlertDescription>
-                            Layar acuan ini menggunakan {totalKeseluruhan}{' '}
-                            contoh koleksi sintetis untuk memverifikasi komponen
-                            desain F09 sebelum basis data uji tersedia (T03).
-                        </AlertDescription>
-                    </Alert>
-                )}
 
                 <section
                     aria-label="Pencarian dan filter katalog"
-                    className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4"
+                    className="flex flex-col gap-4 border-b border-border pb-5"
                 >
                     <form
                         onSubmit={handleSearchSubmit}
                         className="flex flex-col gap-3 md:flex-row md:items-end"
                     >
                         <div className="flex flex-1 flex-col gap-1.5">
-                            <Label htmlFor="katalog-search">Cari koleksi</Label>
-                            <div className="flex gap-2">
+                            <Label htmlFor="katalog-search" className="sr-only">
+                                Cari koleksi
+                            </Label>
+                            <div className="relative flex items-center">
+                                <Search
+                                    className="pointer-events-none absolute left-3 size-4 text-muted-foreground"
+                                    strokeWidth={1.75}
+                                    aria-hidden="true"
+                                />
                                 <Input
                                     id="katalog-search"
                                     type="search"
@@ -241,18 +228,25 @@ export default function KatalogIndex({
                                     onChange={(e) =>
                                         setSearchText(e.target.value)
                                     }
-                                    placeholder="Judul, pengarang, ISBN, atau kode rak"
-                                    className="min-w-0 flex-1"
+                                    placeholder="Cari judul, pengarang, ISBN, atau kode rak…"
+                                    autoComplete="off"
+                                    className="h-10 min-w-0 flex-1 bg-card pr-20 pl-9"
                                 />
-                                <Button type="submit">
-                                    <Search data-icon="inline-start" />
+                                <Button
+                                    type="submit"
+                                    size="sm"
+                                    variant="secondary"
+                                    className="absolute right-1.5 h-7 px-3 text-xs"
+                                >
                                     Cari
                                 </Button>
                             </div>
                         </div>
 
                         <div className="flex flex-col gap-1.5 md:w-52">
-                            <Label htmlFor="katalog-jenis">Jenis koleksi</Label>
+                            <Label htmlFor="katalog-jenis" className="sr-only">
+                                Jenis koleksi
+                            </Label>
                             <Select
                                 value={filters.jenis || 'all'}
                                 onValueChange={(value) =>
@@ -263,7 +257,8 @@ export default function KatalogIndex({
                             >
                                 <SelectTrigger
                                     id="katalog-jenis"
-                                    className="w-full"
+                                    aria-label="Jenis koleksi"
+                                    className="h-10 w-full bg-card"
                                 >
                                     <SelectValue placeholder="Semua jenis" />
                                 </SelectTrigger>
@@ -286,7 +281,7 @@ export default function KatalogIndex({
                         </div>
                     </form>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <Button
                                 type="button"
@@ -318,8 +313,8 @@ export default function KatalogIndex({
                         </div>
 
                         <div className="flex items-center gap-3">
-                            <span className="text-xs text-muted-foreground tabular-nums">
-                                {koleksi.length} dari {totalKeseluruhan} koleksi
+                            <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                                {koleksi.length} dari {totalKeseluruhan} judul
                             </span>
 
                             <ToggleGroup
@@ -336,7 +331,7 @@ export default function KatalogIndex({
                             >
                                 <ToggleGroupItem
                                     value="card"
-                                    aria-label="Tampilan kartu"
+                                    aria-label="Tampilan rak"
                                 >
                                     <LayoutGrid
                                         className="size-4"
@@ -345,7 +340,7 @@ export default function KatalogIndex({
                                 </ToggleGroupItem>
                                 <ToggleGroupItem
                                     value="table"
-                                    aria-label="Tampilan tabel"
+                                    aria-label="Tampilan daftar"
                                 >
                                     <List
                                         className="size-4"
@@ -363,7 +358,7 @@ export default function KatalogIndex({
                             <BookOpen className="size-5" aria-hidden="true" />
                         }
                         title="Tidak ada koleksi yang cocok"
-                        description="Ubah kata kunci pencarian atau atur ulang filter untuk melihat seluruh contoh koleksi."
+                        description="Ubah kata kunci pencarian atau atur ulang filter untuk melihat seluruh koleksi yang tersedia."
                         action={
                             <Button
                                 type="button"
@@ -376,7 +371,7 @@ export default function KatalogIndex({
                         }
                     />
                 ) : viewMode === 'card' ? (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-2 gap-x-5 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
                         {koleksi.map((item) => (
                             <BookCard
                                 key={item.id_buku}
@@ -394,120 +389,10 @@ export default function KatalogIndex({
                 )}
             </div>
 
-            <Dialog
-                open={selectedItem !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setSelectedItem(null);
-                    }
-                }}
-            >
-                <DialogContent className="max-w-lg">
-                    {selectedItem && selectedStatus && (
-                        <>
-                            <DialogHeader>
-                                <DialogTitle className="leading-snug">
-                                    {selectedItem.judul}
-                                </DialogTitle>
-                                <DialogDescription>
-                                    {selectedItem.pengarang}
-                                    {selectedItem.tahun_terbit
-                                        ? ` · ${selectedItem.tahun_terbit}`
-                                        : ''}
-                                </DialogDescription>
-                            </DialogHeader>
-
-                            <div className="flex flex-col gap-4 sm:flex-row">
-                                <BookCover
-                                    judul={selectedItem.judul}
-                                    pengarang={selectedItem.pengarang}
-                                    jenis={selectedItem.jenis_koleksi}
-                                    lokasiRak={selectedItem.lokasi_rak}
-                                    coverImage={selectedItem.cover_image}
-                                    size="lg"
-                                    className="mx-auto sm:mx-0"
-                                />
-
-                                <div className="flex min-w-0 flex-1 flex-col gap-3 text-sm">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <StatusBadge
-                                            variant={selectedStatus.variant}
-                                            label={selectedStatus.label}
-                                        />
-                                        <span className="text-xs text-muted-foreground tabular-nums">
-                                            {selectedStatus.stockText}
-                                        </span>
-                                    </div>
-
-                                    <dl className="grid grid-cols-1 gap-2 border-t border-border pt-3 text-xs">
-                                        <div className="flex justify-between gap-2">
-                                            <dt className="text-muted-foreground">
-                                                Jenis
-                                            </dt>
-                                            <dd className="font-medium text-foreground">
-                                                {getJenisKoleksiLabel(
-                                                    selectedItem.jenis_koleksi,
-                                                )}
-                                            </dd>
-                                        </div>
-                                        <div className="flex justify-between gap-2">
-                                            <dt className="text-muted-foreground">
-                                                Lokasi rak
-                                            </dt>
-                                            <dd className="font-medium text-foreground tabular-nums">
-                                                {selectedItem.lokasi_rak ??
-                                                    'Akses digital'}
-                                            </dd>
-                                        </div>
-                                        <div className="flex justify-between gap-2">
-                                            <dt className="text-muted-foreground">
-                                                ISBN
-                                            </dt>
-                                            <dd className="font-medium text-foreground tabular-nums">
-                                                {selectedItem.isbn ?? '—'}
-                                            </dd>
-                                        </div>
-                                        <div className="flex justify-between gap-2">
-                                            <dt className="text-muted-foreground">
-                                                Penerbit
-                                            </dt>
-                                            <dd className="text-right font-medium text-foreground">
-                                                {selectedItem.penerbit ?? '—'}
-                                            </dd>
-                                        </div>
-                                    </dl>
-
-                                    {selectedItem.sinopsis && (
-                                        <p className="border-t border-border pt-3 leading-relaxed text-muted-foreground">
-                                            {selectedItem.sinopsis}
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-
-                            <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
-                                <span className="text-xs text-muted-foreground">
-                                    {selectedItem.jenis_koleksi ===
-                                    'buku_digital'
-                                        ? 'Akses berkas digital diaktifkan pada T23.'
-                                        : selectedStatus.canBorrow
-                                          ? 'Peminjaman QR dan konfirmasi tersedia pada T15–T19.'
-                                          : selectedItem.tersedia <= 0
-                                            ? 'Antrean buku tersedia pada T21.'
-                                            : 'Koleksi ini hanya untuk baca di tempat.'}
-                                </span>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setSelectedItem(null)}
-                                >
-                                    Tutup
-                                </Button>
-                            </DialogFooter>
-                        </>
-                    )}
-                </DialogContent>
-            </Dialog>
+            <BookDetailDialog
+                item={selectedItem}
+                onClose={() => setSelectedItem(null)}
+            />
         </>
     );
 }

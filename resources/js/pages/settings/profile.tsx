@@ -1,6 +1,5 @@
 import { Head } from '@inertiajs/react';
-import Heading from '@/components/heading';
-import { Badge } from '@/components/ui/badge';
+import { StatusBadge } from '@/components/simpus/status-badge';
 import { edit } from '@/routes/profile';
 import type { ProfilAnggota } from '@/types';
 
@@ -12,56 +11,73 @@ export default function Profile({ profil }: Props) {
     const jenisLabel = profil.jenis_anggota === 'dosen' ? 'Dosen' : 'Mahasiswa';
 
     const items = [
-        { label: 'ID Anggota', value: profil.id_anggota },
-        { label: 'NIM / NIP', value: profil.nim_nip },
-        { label: 'Nama lengkap', value: profil.nama_lengkap },
-        { label: 'Jenis akun', value: jenisLabel },
-        { label: 'Program studi / unit', value: profil.jurusan_prodi ?? '—' },
-        { label: 'Email', value: profil.email ?? '—' },
-        { label: 'Nomor telepon', value: profil.no_telepon ?? '—' },
-        { label: 'Tanggal terdaftar', value: profil.tanggal_daftar ?? '—' },
+        { label: 'ID Anggota', value: profil.id_anggota, mono: true },
+        { label: 'NIM / NIP', value: profil.nim_nip, mono: true },
+        { label: 'Nama lengkap', value: profil.nama_lengkap, mono: false },
+        { label: 'Jenis akun', value: jenisLabel, mono: false },
+        {
+            label: 'Program studi / unit',
+            value: profil.jurusan_prodi ?? '—',
+            mono: false,
+        },
+        { label: 'Email', value: profil.email ?? '—', mono: false },
+        {
+            label: 'Nomor telepon',
+            value: profil.no_telepon ?? '—',
+            mono: true,
+        },
+        {
+            label: 'Tanggal terdaftar',
+            value: profil.tanggal_daftar ?? '—',
+            mono: true,
+        },
     ];
 
     return (
         <>
-            <Head title="Profil" />
+            <Head title="Profil saya" />
 
-            <h1 className="sr-only">Profil Anggota</h1>
-
-            <div className="space-y-6">
+            <div className="flex flex-col gap-6">
                 <div className="flex items-start justify-between gap-4">
-                    <Heading
-                        variant="small"
-                        title="Profil"
-                        description="Data induk keanggotaan berasal dari kampus dan bersifat baca saja."
+                    <div className="flex flex-col gap-1">
+                        <h2 className="font-editorial text-2xl font-medium text-foreground">
+                            Profil saya
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Data induk keanggotaan berasal dari kampus dan
+                            bersifat baca saja.
+                        </p>
+                    </div>
+                    <StatusBadge
+                        variant={profil.status_aktif ? 'available' : 'danger'}
+                        label={profil.status_aktif ? 'Aktif' : 'Nonaktif'}
                     />
-                    <Badge
-                        variant={
-                            profil.status_aktif ? 'default' : 'destructive'
-                        }
-                    >
-                        {profil.status_aktif ? 'Aktif' : 'Nonaktif'}
-                    </Badge>
                 </div>
 
-                <dl className="divide-y rounded-md border">
+                <dl className="divide-y divide-border border-y border-border">
                     {items.map((item) => (
                         <div
                             key={item.label}
-                            className="grid grid-cols-1 gap-1 px-4 py-3 text-sm sm:grid-cols-3 sm:gap-4"
+                            className="grid grid-cols-1 gap-1 py-3.5 text-sm sm:grid-cols-3 sm:gap-4"
                         >
-                            <dt className="font-medium text-muted-foreground">
+                            <dt className="text-muted-foreground">
                                 {item.label}
                             </dt>
-                            <dd className="break-words text-foreground sm:col-span-2">
+                            <dd
+                                className={
+                                    item.mono
+                                        ? 'font-mono break-words text-foreground tabular-nums sm:col-span-2'
+                                        : 'break-words text-foreground sm:col-span-2'
+                                }
+                            >
                                 {item.value}
                             </dd>
                         </div>
                     ))}
                 </dl>
 
-                <p className="text-sm text-muted-foreground">
-                    Jika terdapat ketidaksesuaian data, silakan hubungi petugas
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                    Jika terdapat ketidaksesuaian data, hubungi petugas
                     perpustakaan untuk pengajuan koreksi melalui data resmi
                     kampus.
                 </p>
@@ -73,7 +89,7 @@ export default function Profile({ profil }: Props) {
 Profile.layout = {
     breadcrumbs: [
         {
-            title: 'Profil',
+            title: 'Profil saya',
             href: edit(),
         },
     ],

@@ -12,8 +12,23 @@ export type User = {
     permissions: UserPermissions;
 };
 
+export type InternalPermissions = {
+    can_import_anggota: boolean;
+    is_read_only: boolean;
+};
+
+export type InternalUser = {
+    id_pengguna: string;
+    nip: string;
+    nama_lengkap: string;
+    role: 'petugas' | 'pimpinan';
+    status_aktif: boolean;
+    permissions: InternalPermissions;
+};
+
 export type Auth = {
     user: User | null;
+    internal: InternalUser | null;
 };
 
 export type ProfilAnggota = {

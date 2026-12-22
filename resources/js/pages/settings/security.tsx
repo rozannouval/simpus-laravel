@@ -1,7 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import { useRef } from 'react';
 import SecurityController from '@/actions/App/Http/Controllers/Settings/SecurityController';
-import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
@@ -19,16 +18,18 @@ export default function Security({ passwordRules }: Props) {
 
     return (
         <>
-            <Head title="Keamanan" />
-
-            <h1 className="sr-only">Pengaturan Keamanan</h1>
+            <Head title="Keamanan akun" />
 
             <div className="flex flex-col gap-6">
-                <Heading
-                    variant="small"
-                    title="Ubah kata sandi"
-                    description="Gunakan kata sandi saat ini dan pilih kata sandi baru yang kuat."
-                />
+                <div className="flex flex-col gap-1">
+                    <h2 className="font-editorial text-2xl font-medium text-foreground">
+                        Ubah kata sandi
+                    </h2>
+                    <p className="text-sm text-muted-foreground">
+                        Gunakan kata sandi saat ini dan pilih kata sandi baru
+                        yang kuat.
+                    </p>
+                </div>
 
                 <Form
                     {...SecurityController.update.form()}
@@ -67,7 +68,7 @@ export default function Security({ passwordRules }: Props) {
                                     aria-invalid={Boolean(
                                         errors.current_password,
                                     )}
-                                    placeholder="Kata sandi saat ini"
+                                    placeholder="Kata sandi saat ini…"
                                 />
 
                                 <InputError message={errors.current_password} />
@@ -84,7 +85,7 @@ export default function Security({ passwordRules }: Props) {
                                     name="password"
                                     autoComplete="new-password"
                                     aria-invalid={Boolean(errors.password)}
-                                    placeholder="Kata sandi baru"
+                                    placeholder="Kata sandi baru…"
                                     passwordrules={passwordRules}
                                 />
 
@@ -103,7 +104,7 @@ export default function Security({ passwordRules }: Props) {
                                     aria-invalid={Boolean(
                                         errors.password_confirmation,
                                     )}
-                                    placeholder="Ulangi kata sandi baru"
+                                    placeholder="Ulangi kata sandi baru…"
                                     passwordrules={passwordRules}
                                 />
 
@@ -112,7 +113,7 @@ export default function Security({ passwordRules }: Props) {
                                 />
                             </div>
 
-                            <div className="flex items-center gap-4">
+                            <div className="flex items-center gap-4 pt-1">
                                 <Button
                                     type="submit"
                                     disabled={processing}
@@ -135,7 +136,7 @@ export default function Security({ passwordRules }: Props) {
 Security.layout = {
     breadcrumbs: [
         {
-            title: 'Keamanan',
+            title: 'Keamanan akun',
             href: edit(),
         },
     ],
