@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { Spinner } from '@/components/ui/spinner';
 import { edit } from '@/routes/security';
 
 type Props = {
@@ -22,7 +23,7 @@ export default function Security({ passwordRules }: Props) {
 
             <h1 className="sr-only">Pengaturan Keamanan</h1>
 
-            <div className="space-y-6">
+            <div className="flex flex-col gap-6">
                 <Heading
                     variant="small"
                     title="Ubah kata sandi"
@@ -49,11 +50,11 @@ export default function Security({ passwordRules }: Props) {
                             currentPasswordInput.current?.focus();
                         }
                     }}
-                    className="space-y-6"
+                    className="flex flex-col gap-5"
                 >
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid gap-2">
+                            <div className="flex flex-col gap-2">
                                 <Label htmlFor="current_password">
                                     Kata sandi saat ini
                                 </Label>
@@ -62,15 +63,17 @@ export default function Security({ passwordRules }: Props) {
                                     id="current_password"
                                     ref={currentPasswordInput}
                                     name="current_password"
-                                    className="mt-1 block w-full"
                                     autoComplete="current-password"
+                                    aria-invalid={Boolean(
+                                        errors.current_password,
+                                    )}
                                     placeholder="Kata sandi saat ini"
                                 />
 
                                 <InputError message={errors.current_password} />
                             </div>
 
-                            <div className="grid gap-2">
+                            <div className="flex flex-col gap-2">
                                 <Label htmlFor="password">
                                     Kata sandi baru
                                 </Label>
@@ -79,8 +82,8 @@ export default function Security({ passwordRules }: Props) {
                                     id="password"
                                     ref={passwordInput}
                                     name="password"
-                                    className="mt-1 block w-full"
                                     autoComplete="new-password"
+                                    aria-invalid={Boolean(errors.password)}
                                     placeholder="Kata sandi baru"
                                     passwordrules={passwordRules}
                                 />
@@ -88,7 +91,7 @@ export default function Security({ passwordRules }: Props) {
                                 <InputError message={errors.password} />
                             </div>
 
-                            <div className="grid gap-2">
+                            <div className="flex flex-col gap-2">
                                 <Label htmlFor="password_confirmation">
                                     Konfirmasi kata sandi baru
                                 </Label>
@@ -96,8 +99,10 @@ export default function Security({ passwordRules }: Props) {
                                 <PasswordInput
                                     id="password_confirmation"
                                     name="password_confirmation"
-                                    className="mt-1 block w-full"
                                     autoComplete="new-password"
+                                    aria-invalid={Boolean(
+                                        errors.password_confirmation,
+                                    )}
                                     placeholder="Ulangi kata sandi baru"
                                     passwordrules={passwordRules}
                                 />
@@ -109,9 +114,13 @@ export default function Security({ passwordRules }: Props) {
 
                             <div className="flex items-center gap-4">
                                 <Button
+                                    type="submit"
                                     disabled={processing}
                                     data-test="update-password-button"
                                 >
+                                    {processing && (
+                                        <Spinner data-icon="inline-start" />
+                                    )}
                                     Simpan kata sandi
                                 </Button>
                             </div>

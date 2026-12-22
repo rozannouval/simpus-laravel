@@ -10,7 +10,12 @@ export default function AppHeaderLayout({
     return (
         <AppShell variant="header">
             <AppHeader breadcrumbs={breadcrumbs} />
-            <AppContent variant="header">{children}</AppContent>
+            <AppContent
+                variant="header"
+                className="mx-auto w-full max-w-7xl px-4 py-6 pb-24 sm:px-6 lg:pb-8"
+            >
+                {children}
+            </AppContent>
         </AppShell>
     );
 }

@@ -18,12 +18,12 @@ export function UserInfo({
                     {getInitials(user.nama_lengkap)}
                 </AvatarFallback>
             </Avatar>
-            <div className="grid flex-1 text-left text-sm leading-tight">
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
                     {user.nama_lengkap}
                 </span>
                 {showIdentifier && (
-                    <span className="truncate text-xs text-muted-foreground">
+                    <span className="truncate text-xs text-muted-foreground tabular-nums">
                         {user.nim_nip}
                     </span>
                 )}
