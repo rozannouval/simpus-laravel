@@ -66,6 +66,14 @@ class Koleksi extends Model
     }
 
     /**
+     * @return HasMany<Eksemplar, $this>
+     */
+    public function eksemplar(): HasMany
+    {
+        return $this->hasMany(Eksemplar::class, 'id_buku', 'id_buku');
+    }
+
+    /**
      * @return HasMany<DetailPeminjaman, $this>
      */
     public function detailPeminjaman(): HasMany

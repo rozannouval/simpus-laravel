@@ -12,6 +12,8 @@ use Illuminate\Support\Carbon;
  * @property string $id_anggota
  * @property Carbon|null $tanggal_request
  * @property string $status
+ * @property Carbon|null $waktu_notifikasi
+ * @property Carbon|null $batas_pengambilan
  */
 class WaitingList extends Model
 {
@@ -29,6 +31,8 @@ class WaitingList extends Model
         'id_anggota',
         'tanggal_request',
         'status',
+        'waktu_notifikasi',
+        'batas_pengambilan',
     ];
 
     /**
@@ -38,6 +42,8 @@ class WaitingList extends Model
     {
         return [
             'tanggal_request' => 'date',
+            'waktu_notifikasi' => 'datetime',
+            'batas_pengambilan' => 'datetime',
         ];
     }
 

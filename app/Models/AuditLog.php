@@ -13,6 +13,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $deskripsi
  * @property Carbon|null $timestamp
  * @property string|null $ip_address
+ * @property string|null $id_pengguna_internal
  */
 class AuditLog extends Model
 {
@@ -31,6 +32,7 @@ class AuditLog extends Model
         'deskripsi',
         'timestamp',
         'ip_address',
+        'id_pengguna_internal',
     ];
 
     /**
@@ -49,5 +51,13 @@ class AuditLog extends Model
     public function anggota(): BelongsTo
     {
         return $this->belongsTo(Anggota::class, 'id_anggota', 'id_anggota');
+    }
+
+    /**
+     * @return BelongsTo<PenggunaInternal, $this>
+     */
+    public function penggunaInternal(): BelongsTo
+    {
+        return $this->belongsTo(PenggunaInternal::class, 'id_pengguna_internal', 'id_pengguna');
     }
 }

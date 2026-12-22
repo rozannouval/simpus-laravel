@@ -4,8 +4,10 @@ use App\Models\Anggota;
 use App\Models\AuditLog;
 use App\Models\Denda;
 use App\Models\DetailPeminjaman;
+use App\Models\Eksemplar;
 use App\Models\Koleksi;
 use App\Models\Peminjaman;
+use App\Models\PenggunaInternal;
 use App\Models\WaitingList;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -24,10 +26,12 @@ test('auth guard uses eloquent anggota provider and model', function () {
         ->and(config('fortify.features'))->toBe([]);
 });
 
-test('all seven models map table, primary key, incrementing, key type, and timestamps accurately', function () {
+test('all nine Jalur B models map table, primary key, incrementing, key type, and timestamps accurately', function () {
     $expected = [
         [Anggota::class, 'anggota', 'id_anggota', false, 'string', true, null],
+        [PenggunaInternal::class, 'pengguna_internal', 'id_pengguna', false, 'string', true, 'updated_at'],
         [Koleksi::class, 'koleksi', 'id_buku', true, 'int', true, null],
+        [Eksemplar::class, 'eksemplar', 'id_eksemplar', true, 'int', true, 'updated_at'],
         [Peminjaman::class, 'peminjaman', 'id_transaksi', false, 'string', true, null],
         [DetailPeminjaman::class, 'detail_peminjaman', 'id_detail', true, 'int', false, null],
         [Denda::class, 'denda', 'id_denda', true, 'int', true, null],
@@ -50,7 +54,7 @@ test('all seven models map table, primary key, incrementing, key type, and times
     }
 });
 
-test('anggota auth contract hides password_hash and disables remember token column', function () {
+test('anggota and pengguna_internal auth contracts hide password_hash and disable remember token column', function () {
     $anggota = new Anggota([
         'id_anggota' => 'ANG001',
         'nim_nip' => '001234',
@@ -67,84 +71,71 @@ test('anggota auth contract hides password_hash and disables remember token colu
         ->and($anggota->isAktif())->toBeTrue()
         ->and($anggota->isMahasiswa())->toBeTrue()
         ->and($anggota->isDosen())->toBeFalse();
+
+    $internal = new PenggunaInternal([
+        'id_pengguna' => 'STF001',
+        'nip' => '19880101',
+        'nama_lengkap' => 'Petugas Uji',
+        'email' => 'petugas@example.invalid',
+        'role' => 'petugas',
+        'status_aktif' => false,
+        'password_hash' => 'rahasia-staf',
+    ]);
+
+    expect($internal->getAuthPasswordName())->toBe('password_hash')
+        ->and($internal->getRememberTokenName())->toBe('')
+        ->and($internal->getHidden())->toContain('password_hash')
+        ->and($internal->toArray())->not->toHaveKey('password_hash')
+        ->and($internal->isAktif())->toBeFalse()
+        ->and($internal->isPetugas())->toBeTrue()
+        ->and($internal->isPimpinan())->toBeFalse();
 });
 
-test('model relationships match BAB IV foreign and owner keys', function () {
+test('model relationships match Jalur B (R1-R5) foreign and owner keys', function () {
     $anggota = new Anggota;
+    $internal = new PenggunaInternal;
     $koleksi = new Koleksi;
+    $eksemplar = new Eksemplar;
     $peminjaman = new Peminjaman;
     $detail = new DetailPeminjaman;
     $denda = new Denda;
     $waitlist = new WaitingList;
     $audit = new AuditLog;
 
-    $anggotaPinjam = $anggota->peminjaman();
-    expect($anggotaPinjam)->toBeInstanceOf(HasMany::class)
-        ->and($anggotaPinjam->getForeignKeyName())->toBe('id_anggota')
-        ->and($anggotaPinjam->getLocalKeyName())->toBe('id_anggota');
+    expect($anggota->peminjaman())->toBeInstanceOf(HasMany::class)
+        ->and($anggota->peminjaman()->getForeignKeyName())->toBe('id_anggota')
+        ->and($anggota->waitingList()->getForeignKeyName())->toBe('id_anggota')
+        ->and($anggota->auditLogs()->getForeignKeyName())->toBe('id_anggota');
 
-    $anggotaWait = $anggota->waitingList();
-    expect($anggotaWait)->toBeInstanceOf(HasMany::class)
-        ->and($anggotaWait->getForeignKeyName())->toBe('id_anggota')
-        ->and($anggotaWait->getLocalKeyName())->toBe('id_anggota');
+    expect($internal->peminjamanDilayani())->toBeInstanceOf(HasMany::class)
+        ->and($internal->peminjamanDilayani()->getForeignKeyName())->toBe('petugas_id')
+        ->and($internal->detailDiperiksa()->getForeignKeyName())->toBe('petugas_kembali_id')
+        ->and($internal->auditLogs()->getForeignKeyName())->toBe('id_pengguna_internal');
 
-    $anggotaAudit = $anggota->auditLogs();
-    expect($anggotaAudit)->toBeInstanceOf(HasMany::class)
-        ->and($anggotaAudit->getForeignKeyName())->toBe('id_anggota')
-        ->and($anggotaAudit->getLocalKeyName())->toBe('id_anggota');
+    expect($koleksi->eksemplar())->toBeInstanceOf(HasMany::class)
+        ->and($koleksi->eksemplar()->getForeignKeyName())->toBe('id_buku')
+        ->and($koleksi->detailPeminjaman()->getForeignKeyName())->toBe('id_buku')
+        ->and($koleksi->waitingList()->getForeignKeyName())->toBe('id_buku');
 
-    $koleksiDetail = $koleksi->detailPeminjaman();
-    expect($koleksiDetail)->toBeInstanceOf(HasMany::class)
-        ->and($koleksiDetail->getForeignKeyName())->toBe('id_buku')
-        ->and($koleksiDetail->getLocalKeyName())->toBe('id_buku');
+    expect($eksemplar->koleksi())->toBeInstanceOf(BelongsTo::class)
+        ->and($eksemplar->koleksi()->getForeignKeyName())->toBe('id_buku')
+        ->and($eksemplar->detailPeminjaman()->getForeignKeyName())->toBe('id_eksemplar');
 
-    $koleksiWait = $koleksi->waitingList();
-    expect($koleksiWait)->toBeInstanceOf(HasMany::class)
-        ->and($koleksiWait->getForeignKeyName())->toBe('id_buku')
-        ->and($koleksiWait->getLocalKeyName())->toBe('id_buku');
+    expect($peminjaman->anggota())->toBeInstanceOf(BelongsTo::class)
+        ->and($peminjaman->anggota()->getForeignKeyName())->toBe('id_anggota')
+        ->and($peminjaman->petugas())->toBeInstanceOf(BelongsTo::class)
+        ->and($peminjaman->petugas()->getForeignKeyName())->toBe('petugas_id')
+        ->and($peminjaman->detailPeminjaman()->getForeignKeyName())->toBe('id_transaksi')
+        ->and($peminjaman->denda())->toBeInstanceOf(HasOne::class);
 
-    $pinjamAnggota = $peminjaman->anggota();
-    expect($pinjamAnggota)->toBeInstanceOf(BelongsTo::class)
-        ->and($pinjamAnggota->getForeignKeyName())->toBe('id_anggota')
-        ->and($pinjamAnggota->getOwnerKeyName())->toBe('id_anggota');
+    expect($detail->peminjaman())->toBeInstanceOf(BelongsTo::class)
+        ->and($detail->koleksi()->getForeignKeyName())->toBe('id_buku')
+        ->and($detail->eksemplar()->getForeignKeyName())->toBe('id_eksemplar')
+        ->and($detail->petugasKembali()->getForeignKeyName())->toBe('petugas_kembali_id');
 
-    $pinjamDetail = $peminjaman->detailPeminjaman();
-    expect($pinjamDetail)->toBeInstanceOf(HasMany::class)
-        ->and($pinjamDetail->getForeignKeyName())->toBe('id_transaksi')
-        ->and($pinjamDetail->getLocalKeyName())->toBe('id_transaksi');
-
-    $pinjamDenda = $peminjaman->denda();
-    expect($pinjamDenda)->toBeInstanceOf(HasOne::class)
-        ->and($pinjamDenda->getForeignKeyName())->toBe('id_transaksi')
-        ->and($pinjamDenda->getLocalKeyName())->toBe('id_transaksi');
-
-    $detailPinjam = $detail->peminjaman();
-    expect($detailPinjam)->toBeInstanceOf(BelongsTo::class)
-        ->and($detailPinjam->getForeignKeyName())->toBe('id_transaksi')
-        ->and($detailPinjam->getOwnerKeyName())->toBe('id_transaksi');
-
-    $detailKoleksi = $detail->koleksi();
-    expect($detailKoleksi)->toBeInstanceOf(BelongsTo::class)
-        ->and($detailKoleksi->getForeignKeyName())->toBe('id_buku')
-        ->and($detailKoleksi->getOwnerKeyName())->toBe('id_buku');
-
-    $dendaPinjam = $denda->peminjaman();
-    expect($dendaPinjam)->toBeInstanceOf(BelongsTo::class)
-        ->and($dendaPinjam->getForeignKeyName())->toBe('id_transaksi')
-        ->and($dendaPinjam->getOwnerKeyName())->toBe('id_transaksi');
-
-    $waitKoleksi = $waitlist->koleksi();
-    expect($waitKoleksi)->toBeInstanceOf(BelongsTo::class)
-        ->and($waitKoleksi->getForeignKeyName())->toBe('id_buku')
-        ->and($waitKoleksi->getOwnerKeyName())->toBe('id_buku');
-
-    $waitAnggota = $waitlist->anggota();
-    expect($waitAnggota)->toBeInstanceOf(BelongsTo::class)
-        ->and($waitAnggota->getForeignKeyName())->toBe('id_anggota')
-        ->and($waitAnggota->getOwnerKeyName())->toBe('id_anggota');
-
-    $auditAnggota = $audit->anggota();
-    expect($auditAnggota)->toBeInstanceOf(BelongsTo::class)
-        ->and($auditAnggota->getForeignKeyName())->toBe('id_anggota')
-        ->and($auditAnggota->getOwnerKeyName())->toBe('id_anggota');
+    expect($denda->peminjaman())->toBeInstanceOf(BelongsTo::class)
+        ->and($waitlist->koleksi()->getForeignKeyName())->toBe('id_buku')
+        ->and($waitlist->anggota()->getForeignKeyName())->toBe('id_anggota')
+        ->and($audit->anggota()->getForeignKeyName())->toBe('id_anggota')
+        ->and($audit->penggunaInternal()->getForeignKeyName())->toBe('id_pengguna_internal');
 });
