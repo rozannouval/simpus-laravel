@@ -1,32 +1,29 @@
+export type UserPermissions = {
+    can_borrow: boolean;
+    is_staff: boolean;
+};
+
 export type User = {
-    id: number;
-    name: string;
-    email: string;
-    avatar?: string;
-    email_verified_at: string | null;
-    two_factor_enabled?: boolean;
-    created_at: string;
-    updated_at: string;
-    [key: string]: unknown;
+    id_anggota: string;
+    nim_nip: string;
+    nama_lengkap: string;
+    jenis_anggota: 'mahasiswa' | 'dosen';
+    status_aktif: boolean;
+    permissions: UserPermissions;
 };
 
 export type Auth = {
-    user: User;
+    user: User | null;
 };
 
-export type Passkey = {
-    id: number;
-    name: string;
-    authenticator: string | null;
-    created_at_diff: string;
-    last_used_at_diff: string | null;
-};
-
-export type TwoFactorSetupData = {
-    svg: string;
-    url: string;
-};
-
-export type TwoFactorSecretKey = {
-    secretKey: string;
+export type ProfilAnggota = {
+    id_anggota: string;
+    nim_nip: string;
+    nama_lengkap: string;
+    email: string | null;
+    no_telepon: string | null;
+    jenis_anggota: 'mahasiswa' | 'dosen';
+    jurusan_prodi: string | null;
+    status_aktif: boolean;
+    tanggal_daftar: string | null;
 };

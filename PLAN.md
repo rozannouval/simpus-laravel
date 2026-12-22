@@ -1,0 +1,223 @@
+# SiMPus | Dari starter kit sampai serah terima
+
+**Panduan pengguna** — Letakkan isi paket di root yang sama dengan `artisan`. Buka root itu di Antigravity. Tulis “Baca AGENTS.md dan lanjutkan tugas siap berikutnya di PLAN.md. Langsung implementasikan dan verifikasi.” Setelah itu cukup tulis **lanjut**. Instalasi skill eksternal bersifat opsional dan dibahas paling bawah.
+
+## Posisi kerja | Perbarui di tempat setelah setiap tugas
+
+| Penanda | Nilai saat ini |
+| --- | --- |
+| Versi dokumen | 2 · 22 Desember 2026 |
+| Terakhir lulus | **T04** · T00–T02 dan T04 lulus tanpa menyentuh DB operasional |
+| Aktif | — |
+| Berikutnya | **T05** · Susun komponen dasar & sistem desain F09 |
+| Jalur database | **A** · Tujuh tabel kelas. R1–R5 belum disetujui. D01–D08 terbuka |
+| Fakta dari pemilik | Laravel + React sudah dipasang. Halaman auth dan dashboard masih bawaan. Pemilik belum mencoba migrate |
+| Terhalang | **T03** menunggu MySQL lokal aktif & DDL resmi kelas. R1–R5 dan D01–D08 terbuka |
+| Catatan perubahan | 2026-12-22: 18/19 skill terdeteksi (`infer-conventions` & MCP `laravel-boost` menunggu reload). T00–T02 & T04 selesai lokal tanpa DB. |
+
+**Acuan** — [AGENTS.md](./AGENTS.md) untuk cara kerja, [SPEC.md](./SPEC.md) untuk F01–F09 dan keputusan D01–D08, [USULAN-DATABASE.md](./USULAN-DATABASE.md) untuk R1–R5. Persetujuan harus mencatat siapa, tanggal, dan bagian yang disetujui. “Lanjut” tidak mengubah keputusan ini.
+
+### Cara memilih pekerjaan tanpa mengulang
+
+1. **Satu sumber progres.** Ganti status langsung di baris tugas. `BARU` → `AKTIF` → `LULUS`. Alternatifnya `TUNGGU` untuk hambatan nyata atau `N/A` untuk cabang yang resmi tidak berlaku. Hanya satu tugas AKTIF. Jangan mengganti seluruh file dengan salinan rencana awal.
+2. **Pilih.** Lanjutkan AKTIF dahulu. Ambil tugas BARU bernomor terkecil yang prasyaratnya LULUS atau N/A beralasan. Angka di kolom “Sesudah” merujuk ke T dengan nomor yang sama. Baca syarat tambahan sebelum mulai. Bila penunjuk tidak cocok, koreksi dari tabel dan bukti. Jangan memulai kembali dari nol.
+3. **Pisahkan yang macet.** Selesaikan bagian aman. Simpan sisa tindakan dan pemicu di log. Jangan mengulang tes atau membuka TUNGGU sampai ada input, perbaikan atau akses baru. Pilih tugas independen di sesi yang sama. Bila DB belum ada, prioritaskan form, parser murni, layar memakai fixture tes, kalkulator denda, dan pengujian komponen. Tidak ada bypass login di produksi.
+4. **Bukti wajib.** Setelah tugas selesai, isi log dengan hasil nyata, tandai status, kosongkan Aktif, dan majukan Berikutnya. Tugas yang sudah ada cukup diverifikasi sekali. Koreksi hanya regresi yang dapat ditunjukkan. Jangan menunda semua pekerjaan demi satu detail kosmetik. Satu “lanjut” dapat menyelesaikan beberapa tugas.
+5. **Cabang.** T26–T30 menunggu persetujuan yang relevan, bukan syarat untuk menunjukkan jalur A. Jika ditolak, catat N/A dan terapkan alternatif resmi. Jika disetujui sebagian, jangan ikut mengaktifkan bagian lain. Persetujuan tidak memberi izin menyentuh DB bersama. Jika keputusan baru mengubah perilaku, buka kembali hanya tes dan integrasi terkait.
+6. **Konvergensi.** Setelah seluruh pekerjaan mandiri selesai, laporkan demo yang betul-betul siap dan daftar keputusan tersisa. Jangan menjadikan kata “lanjut” alasan menambah fitur baru. Untuk rilis nyata, semua prasyarat rilis harus memiliki bukti atau pengecualian ruang lingkup yang disahkan.
+
+## 0 · Pastikan proyek bisa dikerjakan tanpa merusak instalasi
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T00 | LULUS | — | Periksa root, `git status --short`, manifest dan lockfile, auth yang aktif, struktur rute, migration, skrip Composer dan npm. Bedakan Laragon lokal dari Debian yang melayani pengguna. Jangan memasang ulang apa pun. | Catat versi, titik masuk login/dashboard dan skrip yang harus dihindari. Jika bukan root proyek, temukan root sebelum mengubah file. |
+| T01 | LULUS | 00 | Audit tanpa mutasi. Periksa konfigurasi sesi/cache/queue, koneksi efektif dan keberadaan DB uji. Gunakan checklist SQL di bawah hanya jika tersedia dan diizinkan. Jangan menyimpulkan skema dari folder migrations. | Klasifikasi DB kosong, tujuh tabel, berbeda atau belum bisa diakses. Catat selisih dan risiko. “Tidak dapat diakses” sah untuk inventaris, tidak untuk tes tulis. |
+| T02 | LULUS | 00 | Verifikasi lingkungan lokal terpisah, dependensi terkunci, perintah build, tes murni dan lint yang tersedia. Amankan bootstrap pengujian dari migrate otomatis. Simpan baseline hasil build. | Catat perintah, hasil satu pemeriksaan frontend dan satu tes murni tanpa DB. Isolasi kegagalan bawaan dari regresi baru. Tidak ada penulisan ke database operasional. |
+| T03 | TUNGGU | 01,02 | Siapkan MySQL uji yang diizinkan dan terisolasi dengan salinan skema kelas, tanpa migration starter. Uji perlindungan target yang tidak dikenal. Siapkan fixture sintetis dan cara membersihkan hanya data tes. | Verifikasi tabel, default, FK, InnoDB dan rollback. Bila tidak tersedia, TUNGGU dan langsung lanjut ke T04. |
+
+Perintah baca awal jika tersedia. Periksa skrip sebelum menjalankan Artisan atau Composer. Jangan menyalin keluaran yang memuat kredensial.
+
+```bash
+git status --short
+php -v
+composer --version
+node --version
+npm --version
+npm run
+php artisan --version
+php artisan route:list --path=login
+```
+
+Pada koneksi yang diizinkan, periksa target dan daftar tabel dahulu. Hanya jalankan SHOW CREATE untuk tabel yang memang ada. Bandingkan dengan BAB IV, bukan lampiran revisi.
+
+```sql
+SELECT DATABASE() AS database_aktif, VERSION() AS versi_server;
+SHOW TABLES;
+SHOW CREATE TABLE anggota;
+SHOW CREATE TABLE koleksi;
+SHOW CREATE TABLE peminjaman;
+SHOW CREATE TABLE detail_peminjaman;
+SHOW CREATE TABLE denda;
+SHOW CREATE TABLE waiting_list;
+SHOW CREATE TABLE audit_log;
+```
+
+## 1 · Adaptasi starter kit dan pengalaman akun
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T04 | LULUS | 01,02 | Terapkan F01 pada pengembangan lokal. Petakan tujuh model, PK, relasi dan timestamps. Ubah provider anggota, kredensial dan rute aplikasi, tutup fitur starter yang tidak didukung. Pertahankan pengelolaan sesi Laravel. | Tes pemetaan dan pemeriksaan rute tidak menemukan asumsi tabel atau kolom starter pada alur aktif. Rute registrasi tertutup. Tes DB nyata ada di T07. |
+| T05 | BARU | 00 | Susun komponen dasar dari aset yang ada. Definisikan token desain, hierarki teks, tombol, formulir, status, tabel, kartu buku, menu akun dan layout adaptif F09. Buat satu layar acuan katalog tanpa memulai redesign berulang. | Satu tampilan sempit dan lebar, termasuk tanpa sampul, memperlihatkan hierarki judul, rak dan stok. Catat hasil browser atau tes komponen. |
+| T06 | BARU | 04,05 | Sambungkan login NIM/NIP, bantuan akses, menu avatar, Profil, Keamanan dan POST Keluar. Sesuaikan props Inertia dan tipe React. Buang tautan starter yang tidak berlaku. | Tes keyboard, form gagal, nama panjang, ganti sandi dan aksi menu. Tidak ada logout langsung di navbar atau link buntu. |
+| T07 | BARU | 03,06 | Verifikasi login nyata pada MySQL uji, sesi setelah refresh, pergantian password, logout, proteksi akun nonaktif, hak milik dan rute langsung. | U01, U02, U19 dan U20 lulus untuk anggota. Rute internal tertutup sampai D01. |
+
+## 2 · Impor BAAK dan pengelolaan anggota
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T08 | BARU | 00 | Buat kontrak F02, template XLSX/CSV anggota, parser dan normalisasi murni. Periksa dependensi yang ada sebelum menambah parser. Buat contoh valid, duplikat, formula, header salah dan nomor dengan nol awal. | Dua format menghasilkan data setara. Nomor asli dan nomor baris sumber terpelihara. File invalid tidak menyentuh DB. |
+| T09 | BARU | 05,08 | Bangun wizard Unggah → Periksa → Konfirmasi → Hasil. Pratinjau perubahan lama dan baru, filter error, batal, unggah ulang, ringkasan dan unduhan kesalahan aman. Uji dengan fixture komponen. | U21 lulus. Seluruh tombol bereaksi, langkah tidak dapat dilompati dan tidak ada akses staf publik. |
+| T10 | BARU | 03,04,08 | Bangun layanan sinkronisasi anggota. Pencocokan ID, validasi kedua, pembatasan batch, deteksi konflik lintas baris, konfirmasi sekali pakai, audit dan rollback. Gunakan simulasi aktor di tes jika D01 belum ada. | U16, U22–U24 lulus di DB uji. Status, tanggal, kredensial dan riwayat lama terpelihara. |
+| T11 | BARU | 04,09 | Buat daftar anggota, cari dan filter prodi/status, detail, edit bidang yang diizinkan, penonaktifan dengan alasan, dan tautan riwayat. Terapkan policy default tertutup. | Tes komponen dan penolakan akses. Perubahan sensitif memerlukan sumber sah, tidak ada hapus riwayat. |
+| T12 | BARU | 08 | Rancang akses pertama, kesalahan pengiriman dan kirim ulang melalui kanal lokal palsu sesuai D07. Pastikan akun belum terverifikasi tidak mendapat sesi. Jangan mengirim data nyata. | Tes undangan simulasi, kedaluwarsa dan replay. Impor ulang tidak mereset password atau mengirim ulang otomatis. |
+
+## 3 · Koleksi, katalog dan kamera perangkat
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T13 | BARU | 05 | Bangun katalog dan detail F03. Gunakan filter URL, paginasi, fallback sampul, status rak, daftar antre, baca digital dan kembali tanpa kehilangan posisi. | Tes komponen untuk keenam jenis koleksi, kondisi kosong dan teks panjang. |
+| T14 | BARU | 03,04,13 | Hubungkan katalog MySQL dan manajemen koleksi petugas. Validasi stok, berkas sampul, batas pengurangan, izin serta proteksi riwayat. | U03 lulus. Ukur query halaman dengan beberapa ukuran data. Hindari query tambahan per kartu. |
+| T15 | BARU | 05 | Buat parser QR murni, label uji per judul dan halaman kamera F04. Minta izin saat diklik, jeda setelah hasil sah, deduplikasi, berhenti di unmount dan sediakan alternatif bantuan. | U04 dan simulasi U05. Bundle kamera dimuat saat dibutuhkan. HP sungguhan tetap diuji T32. |
+| T16 | BARU | 14,15 | Hubungkan pencarian QR ke server dan tampilkan keranjang, detail, jumlah, aturan, tanggal, pesan stok habis, hapus, tambah dan batal. | Setelah pemindaian dan pembatalan stok serta jumlah transaksi tetap sama. Tidak ada perubahan sebelum konfirmasi. |
+
+## 4 · Sirkulasi dan transaksi
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T17 | BARU | 00 | Tulis tes murni dulu untuk F05–F07. Pisahkan kalender kampus, kuota, aturan jenis koleksi, tunggakan dan kalkulator denda. Gunakan parameter uji untuk D03–D06. | U11 dan batas tanggal lulus, termasuk lintas bulan serta pengembalian berbeda hari. |
+| T18 | BARU | 03,04,17 | Buat layanan pinjam manual dan QR. Terbitkan ID konfirmasi konsisten, kunci anggota dan buku berurutan, validasi ulang, simpan stok, transaksi, detail dan audit secara atomik. | U06–U10 dengan dua koneksi nyata. Satu kegagalan membatalkan seluruh keranjang. |
+| T19 | BARU | 07,16,18 | Sambungkan konfirmasi ke bukti, halaman Pinjaman Saya, riwayat, halaman denda dan beranda anggota. Sediakan pemulihan saat respons hilang. | Login → cari → scan → konfirmasi → muat ulang → bukti tetap sama. Akun lain tidak bisa membuka bukti. |
+| T20 | BARU | 18 | Kembangkan verifikasi fisik petugas, pengembalian utuh jalur A, cek kondisi, pemulihan stok satu kali, perhitungan denda dan pembayaran tunai/transfer. | U11–U13 lulus pada layanan. Tidak ada tambahan stok atau penerimaan palsu pada klik ganda. |
+| T21 | BARU | 18 | Implementasikan perpanjangan, daftar antrean dan pembatalan. Hitung prioritas dosen dan cek peminjam lain sebelum extend. Uji serentak. | U14–U15 sesuai jalur dasar. Jangan memalsukan status selesai selama R5 belum ada. |
+| T22 | BARU | 19,20,21 | Tampilkan perpanjangan, antrean, ringkasan tagihan, bukti dan alasan tindakan diblokir. Siapkan layar loket untuk transaksi manual, kembali dan pembayaran di tes. | Uji dari status kosong hingga aktif, jatuh tempo, terlambat, dibayar dan dikembalikan. Bukti peran nyata diperiksa di T26. |
+
+## 5 · Laporan dan layanan pendukung
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T23 | BARU | 14 | Lindungi file digital melalui otorisasi per permintaan. Implementasikan hak baca dan unduh sesuai data uji. Tunda integrasi pihak ketiga tanpa D08. | U17 bagian file. URL langsung, jalur palsu dan pengguna tanpa izin ditolak. |
+| T24 | BARU | 20 | Buat dashboard operasional dan pimpinan serta ekspor PDF/Excel dengan filter periode yang sama. Tampilkan anggota aktif, buku populer, pinjaman, keterlambatan, denda lunas dan tren digital. Uji audit. | U17 bagian laporan. Cocokkan hasil dengan data uji manual dan pisahkan jumlah buku dari transaksi. |
+| T25 | BARU | 20,21 | Buat notifikasi H−3, terlambat, denda, buku tersedia dan koleksi baru di kanal simulasi. Uji pekerjaan terjadwal, pembatalan dan duplikasi. | U18 lulus. Tidak ada pesan yang dikirim dari transaksi batal. Kanal nyata bergantung D07. |
+
+## 6 · Keputusan dosen dan integrasi bersyarat
+
+Periksa tabel ini saat keputusan baru datang. Bila persetujuan sudah tersedia lebih awal, kerjakan bagian yang dependensinya sudah siap tanpa menunggu nomor sebelumnya yang tidak berkaitan. T26 dan T27 dapat dimulai segera setelah T04 bila syaratnya terpenuhi. Lakukan seluruh pengembangan dan tes pada lingkungan yang diotorisasi. Jangan mengeksekusi SQL lampiran otomatis.
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T26 | TUNGGU | 03,04 | Setelah D01 ditetapkan, aktifkan R1 yang disetujui atau integrasi kampus resmi. Uji login staf dan pimpinan, operator pertama, pencabutan akses, audit dan pemisahan sesi. | U02 dan U25 dengan provider sebenarnya di pengujian. Setelah modul terkait siap, sambungkan halaman petugas dan pimpinan saat T31. |
+| T27 | TUNGGU | 03,04 | Setelah R2 disetujui, petakan kode inventaris, label per salinan, kondisi, status, perhitungan stok dan FK judul. Konversi data lama hanya dari bukti inventaris. | U26 lulus. Tinjau ulang hanya parser, stok dan sirkulasi yang terdampak. |
+| T28 | TUNGGU | 20 | Setelah R3 atau R4 diputuskan, aktifkan hanya perubahan disetujui untuk pengembalian per detail, denda, constraint dan waktu pembayaran sesuai D05/D06. | U27 lulus untuk cabang yang disetujui. Uji kompatibilitas tagihan lama dan denda nol. |
+| T29 | TUNGGU | 21 | Setelah R5 dan kebijakan antrean D05 diputuskan, tambahkan pelepasan alokasi, notifikasi, pengambilan, pembatalan dan kedaluwarsa. | U15 pada siklus lengkap. Tidak ada dua janji atas salinan terakhir. |
+| T30 | TUNGGU | 09,10,12,26 | Jika R1 dan D07 mengizinkan impor internal, pisahkan template dan izin. Uji data pegawai, persetujuan role, profil rangkap dosen/pimpinan, nonaktif dan akses pertama. | U25 dan U28 lulus. Jika sumber tunggal SSO tidak memakai Excel staf, catat N/A sesuai keputusan. |
+
+## 7 · Integrasi, mutu dan serah terima
+
+| ID | Status | Sesudah | Kerjakan | Bukti lulus |
+| --- | --- | --- | --- | --- |
+| T31 | BARU | 07,10,11,12,22,23,24,25 | Rangkai alur per aktor. Sambungkan setiap modul yang haknya sudah tersedia. Uji integrasi terisolasi untuk cabang tanpa D01, dengan rute publik tetap tertutup. | Catat secara terpisah alur nyata dan simulasi. Jika T26 atau cabang lain baru aktif sesudahnya, buka kembali hanya alur terdampak. |
+| T32 | BARU | 06,15 | Jalankan pemeriksaan UI dan kamera lewat HTTPS tepercaya di HP. Uji keyboard, pembaca layar bila tersedia, lebar 360 dan 1440, izin ditolak, kamera belakang, pindah halaman, jaringan lambat. | U05, U19 dan U29. Pisahkan screenshot browser dari bukti kamera HP. Tanpa perangkat, catat uji tertunda. |
+| T33 | BARU | 14,19 | Ukur query, ukuran aset per halaman, waktu impor jika T10 siap, pemuatan gambar dan modul kamera. Periksa hak akses, CSRF, pembatasan login, unggahan, log dan ekspor. | U30. Simpan temuan awal, perubahan dan hasil ulang. Jangan menerapkan optimasi spekulatif. |
+| T34 | BARU | 31 | Jalankan suite aman dan skenario U01–U30 yang berlaku. Siapkan data sintetis demo, bukti dan panduan kelas. Bandingkan skema dengan keputusan. | Status demo memisahkan lulus, simulasi, belum diuji dan N/A. Demo boleh terbatas. Jangan menyatakan siap produksi. |
+| T35 | BARU | 00 | Siapkan panduan instalasi salinan lokal dan checklist Debian, daftar variabel tanpa nilai rahasia, health check, backup, uji pemulihan, rollback aplikasi dan prosedur operator. | Instruksi tidak memanggil migrate otomatis, tidak menimpa APP_KEY, dan membedakan DB lokal dari produksi. |
+| T36 | BARU | 32,33,34,35 | Periksa seluruh keputusan yang memengaruhi rilis, termasuk akses peran nyata, D07 dan semua cabang yang disetujui. Siapkan kandidat rilis di staging terisolasi bila tersedia. | Build, hasil tes, DDL, login setiap peran, akses berkas, kamera, impor, backup dan pemulihan staging terverifikasi. Hambatan nyata tetap TUNGGU. |
+| T37 | TUNGGU | 36 | Hanya setelah izin rilis eksplisit dan target pasti. Cadangkan, verifikasi pemulihan, deploy versi disetujui, uji kesehatan, aset, login, HTTPS, izin, log dan jadwal. Bila gagal, pulihkan versi aplikasi sesuai runbook. | Catat versi, jam, hasil tes pascarilis, pemilik operasi dan panduan serah terima. Tanpa izin, berhenti pada kandidat rilis. |
+
+## Log bukti dan hambatan | Isi satu baris per ID
+
+Ganti baris contoh saat mulai. Perbarui entri yang sama, simpan riwayat ringkas hanya bila ada kegagalan penting. Gunakan ringkasan hasil tes, bukan sekadar “sudah dicek”.
+
+| ID | Perubahan dan lokasi | Bukti, tanggal, hasil aktual | Sisa atau pemicu untuk melanjutkan |
+| --- | --- | --- | --- |
+| T00 | Root `c:\laragon\www\simpus`, `composer.json`, `package.json`, `routes/`, `database/migrations/`, `app/Models/` | 2026-12-22: PHP 8.3.25, Laravel 13.48.0, React 19.2, Inertia 3, Tailwind 4, `laravel/boost` v2.11.2. Awal: 47 rute starter (Fortify penuh, passkeys, 2FA, register), 5 migration starter, 1 model `User`. Skrip berisiko (jangan dijalankan): `composer setup` & `post-create-project-cmd` (memuat `migrate`/`key:generate`). | Selesai. Lingkungan terverifikasi lokal (Laragon Windows, bukan Debian server). |
+| T01 | Audit read-only `config/` & koneksi PDO efektif tanpa mutasi | 2026-12-22: `.env` lokal aktif mengarah ke `mysql` `127.0.0.1:3306` DB `simpus`, driver `session`/`cache`/`queue` = `database`, `mail` = `log`, `timezone` awal `UTC`. Koneksi PDO gagal: `SQLSTATE[HY000] [2002]` (target menolak koneksi). Klasifikasi: **belum bisa diakses**. | Selesai sebagai inventaris. Menyalakan MySQL & menyediakan DDL resmi membuka T03. |
+| T02 | `tests/TestCase.php`, `tests/Unit/ExampleTest.php`, `tests/Unit/TestingDatabaseGuardTest.php` | 2026-12-22: Baseline awal Pint lulus, PHPStan lulus (0 error), `tsc --noEmit` lulus, `vp check` gagal format hanya pada 4 file dokumen/lockfile untracked (`PLAN.md`, `SPEC.md`, `USULAN-DATABASE.md`, `skills-lock.json`). Guard menolak DB `simpus`, host non-lokal, dan `RefreshDatabase`/`DatabaseMigrations` di MySQL. `php artisan test --testsuite=Unit` 6/6 lulus (57ms). Baseline `npm.cmd run build` lulus (`manifest.json` 12.08 kB, 13.10s). | Selesai. 12 file tes starter masih memakai `RefreshDatabase` (aman di `sqlite :memory:`, diblokir di MySQL). |
+| T03 | Belum ada perubahan DB | 2026-12-22: MySQL lokal `127.0.0.1:3306` tidak aktif (`HY000/2002`) dan DDL resmi kelas belum disediakan. Tidak ada migration/seed/DDL yang dijalankan. | **TUNGGU** — Pemicu: MySQL lokal hidup + DB uji terpisah (`*_test`/`*_testing`) + salinan DDL resmi tujuh tabel kelas. |
+| T04 | 7 model di `app/Models/` (`Anggota`, `Koleksi`, `Peminjaman`, `DetailPeminjaman`, `Denda`, `WaitingList`, `AuditLog`), `config/{auth,fortify,app,session,cache,queue}.php`, `FortifyServiceProvider`, `EnsureAnggotaAktif`, `routes/{web,settings}.php`, `ProfileController`, `SecurityController`, `HandleInertiaRequests`, sinkronisasi minimal frontend & Wayfinder, `SchemaMappingTest`, `F01ContractTest` | 2026-12-22: Rute berkurang 47 → 18 (register/forgot/reset/verify/2FA/passkeys/profile.update/profile.destroy/appearance tertutup; tersisa `user/confirm-password` bawaan Fortify). `composer lint:check` lulus, `composer types:check` (level 7) lulus 0 error, Unit 10/10 lulus (104 assertions), `F01ContractTest` 19/19 lulus (88 assertions), `vp check resources/js` lulus (46 file, 0 warning/error), `npm.cmd run types:check` lulus, `npm.cmd run build` lulus (`manifest.json` 3.82 kB, 5.04s). | Selesai lokal. Tes login/ganti sandi/logout DB nyata menunggu T03 → T07. Tampilan visual F09 di T05–T06. |
+
+### Pemicu awal untuk tugas TUNGGU
+
+T26 menunggu D01. T27 menunggu R2. T28 menunggu R3 atau R4 dan aturan terkait. T29 menunggu R5 dan D05. T30 menunggu izin impor staf. T37 menunggu izin rilis. Bila hanya satu bagian disetujui, catat sisa putusan terpisah di log agar pekerjaan sah tidak tertahan.
+
+## Matriks pengujian
+
+Gunakan data sintetis. Siapkan dua mahasiswa aktif, satu mahasiswa nonaktif, satu dosen, dua buku yang bisa dipinjam dengan stok 1 dan 2, satu buku habis, serta contoh koleksi baca di tempat dan digital. Bekukan waktu uji untuk skenario tanggal. Isolasi setiap kasus agar hasilnya tidak bergantung pada urutan.
+
+| ID | Tindakan | Hasil yang harus terlihat |
+| --- | --- | --- |
+| U01 | Login benar, salah, akun nonaktif, logout | Hanya akun aktif dengan kredensial sah yang memperoleh sesi. Sesi lama tidak dapat dipakai kembali. |
+| U02 | Anggota membaca pinjaman orang lain atau membuka rute petugas | Akses ditolak tanpa kebocoran data atau perubahan stok. |
+| U03 | Cari ISBN, kombinasikan filter, pinjam referensi lewat permintaan langsung | Filter akurat. Referensi ditolak server. |
+| U04 | Scan URL asing, ID tak ada, lalu QR sama berulang kali | Pesan jelas, satu item valid, belum ada penulisan. |
+| U05 | Tolak izin, buka ulang, lalu batalkan | Ada panduan pemulihan, kamera berhenti, stok tetap. |
+| U06 | Pinjam dua judul pada 1 Maret sebagai mahasiswa | Jatuh tempo 8 Maret, dua detail, stok masing-masing turun satu, metode `qr_code`. |
+| U07 | Ubah status anggota, tunggakan atau stok setelah pratinjau | Konfirmasi membaca ulang dan menolak transaksi yang tidak lagi layak. |
+| U08 | Klik ganda atau kirim ulang setelah respons hilang | ID transaksi tetap sama untuk tiap item, satu pengurangan stok per buku, bukti yang sama. |
+| U09 | Dua pengguna meminjam stok terakhir atau satu anggota memperebutkan sisa kuota satu | Hanya satu permintaan berhasil dalam setiap skenario. Stok dan kuota tetap valid. |
+| U10 | Paksa kegagalan di tengah penyimpanan | Induk, detail, stok dan audit kembali ke kondisi awal. Tidak ada bukti sukses. |
+| U11 | Dua buku jatuh tempo 8 Maret, kembali tanggal 8 atau 10 | Mahasiswa Rp0 atau Rp4.000. Satu tanggal 8 dan satu tanggal 10 menghasilkan Rp2.000 bila diproses terpisah. Dosen Rp0. |
+| U12 | Ulangi pengembalian transaksi yang sudah selesai | Stok tidak bertambah lagi, denda tidak ganda. |
+| U13 | Bayar Rp4.000 dua kali untuk tagihan yang sama | Satu pelunasan, kedua status sinkron, laporan menerima Rp4.000. |
+| U14 | Perpanjang dari 8 Maret dua kali lalu sekali lagi | Tenggat 15 lalu 22 Maret. Percobaan ketiga ditolak. Tunggakan atau antrean orang lain juga memblokir. |
+| U15 | Dua mahasiswa dan satu dosen mengantre untuk satu salinan | Dosen diprioritaskan. Satu salinan hanya ditawarkan kepada satu penerima. |
+| U16 | Impor NIM bernol awal, duplikat email, batal, lalu impor valid | Nol awal terjaga. Duplikasi dilaporkan. Batal tidak menciptakan akun. |
+| U17 | Buka file privat dari sesi tanpa izin dan periksa laporan periode | Berkas ditolak. Hasil ekspor cocok dengan hitungan manual. |
+| U18 | Jalankan pengingat H−3 dua kali di kanal uji | Penerima yang tepat mendapat satu pengingat. Tidak ada email nyata. |
+| U19 | Tab ke avatar, Enter, panah, Escape, buka Profil dan Keamanan, kemudian Keluar | Fokus kembali ke pemicu. Tidak ada tombol logout terpisah. Sesi lama ditolak. |
+| U20 | Login, refresh dashboard, ubah sandi, cek rute registrasi dan ingat saya | Login memakai anggota. Sandi lama gagal. Tidak ada query pengguna, sesi atau token ke tabel bawaan yang tidak tersedia. |
+| U21 | Pratinjau CSV/XLSX campuran, pilih baris bermasalah dan batal | Kategori berjumlah tepat sebanyak baris sumber. Error bisa ditelusuri. Batal meninggalkan nol perubahan. |
+| U22 | Impor dua akun, ulangi file, lalu ubah satu prodi | Dua baru, kemudian dua tetap, lalu satu berubah. ID, hash dan riwayat tetap sama. |
+| U23 | Konfirmasi bersamaan, ubah data sesudah preview, putuskan proses di tengah | Tidak ada duplikat. Versi usang meminta pratinjau baru. Batch gagal tidak meninggalkan data sebagian. |
+| U24 | Hilangkan anggota lama dari file, manipulasi kolom role dan kirim formula | Anggota lama tetap aktif. Peningkatan hak dan input berbahaya ditolak. File privat dibersihkan. |
+| U25 | Login staf dan pimpinan, coba ubah role sendiri dan buka aksi petugas sebagai pimpinan | Akses dibatasi server. Pelaku audit benar. Hak dicabut efektif untuk sesi lama. |
+| U26 | Pinjam dua salinan judul sama dari akun berbeda, lalu coba salinan sama dan FK judul yang salah | Riwayat salinan terpisah. Pinjaman kedua pada salinan aktif dan FK tidak cocok ditolak. |
+| U27 | Kembalikan satu dari dua detail, ulangi permintaan, lalu kembalikan sisanya terlambat | Jika R3, induk masih terbuka sampai detail terakhir. Stok pulih tepat sekali. Tanpa R3 uji alternatif D05. Jika R4, nilai nol dan tagihan mengikuti kebijakan final. |
+| U28 | Kirim pengguna rangkap melalui dua sumber dan coba impor staf tanpa izin | Tidak ada hak otomatis lintas akun, staf belum aktif sampai disahkan, akses awal sesuai kanal yang ditetapkan. |
+| U29 | HP 360 px, desktop 1440 px, nama panjang, tanpa sampul, putus jaringan, ulangi | Semua tindakan utama terjangkau. Tidak ada tampilan privat bocor, tombol mati atau duplikasi transaksi. |
+| U30 | Bandingkan halaman katalog 10 dan 40 buku, impor uji bertingkat dan buka beranda tanpa kamera | Catat jumlah query, waktu, memori dan ukuran aset. Tidak ada query tambahan per kartu atau pemuatan kamera sebelum diperlukan. |
+
+## Demo singkat dan serah terima
+
+1. Gunakan akun dan data sintetis. Tunjukkan pratinjau satu berkas salah dan satu berkas benar. Ulangi untuk memperlihatkan hasil Tetap. Jika belum ada peran internal, tunjukkan hasil tes terisolasi dan beri label simulasi.
+2. Masuk sebagai mahasiswa, buka profil dari avatar, cari judul, pindai dan batalkan. Tunjukkan stok tetap. Ulangi dan konfirmasi. Muat ulang bukti.
+3. Buka sebagai mahasiswa kedua saat stok terakhir habis. Tunjukkan penolakan dan antrean. Peragakan pengembalian, keterlambatan dan rincian pembayaran dengan waktu uji terkendali.
+4. Cocokkan nominal laporan terhadap bukti dan tunjukkan pembatasan akses pimpinan. Ringkas fitur yang menunggu persetujuan, hasil tes, jalur DB dan perbedaan dari dokumen dosen.
+
+## Lampiran opsional | Skill untuk Antigravity
+
+**Siap tanpa terminal.** Ekstrak folder tersembunyi `.agents` dari ZIP bersama ketiga dokumen di root proyek. Berkas `.agents/skills/simpus-ui-check/SKILL.md` memandu uji interaksi lokal. Buka percakapan baru dan minta agen membaca skill tersebut, lalu memeriksa satu alur yang sudah ada. Jika tidak terdeteksi, periksa root workspace dan baca berkas langsung. Lihat [lokasi resmi Antigravity](https://antigravity.google/docs/customization-discovery/).
+
+**Tambahan yang disarankan** — Pilih yang dibutuhkan. Jalankan sekali di salinan pengembangan setelah T00, di mesin yang memuat workspace. Hindari pemasangan global, periksa sumber, izin, perubahan lockfile dan konfigurasi. Jangan mengganti AGENTS.md atau menaruh kredensial nyata di MCP. Installer dapat mengubah proyek. Batalkan bila meminta penimpaan yang tidak diinginkan.
+
+| Kapan | Sumber dan cara pakai |
+| --- | --- |
+| Akses dokumentasi Laravel sesuai versi | [Laravel Boost](https://laravel.com/docs/13.x/boost) adalah alat development dengan MCP dan skills. Cek `composer show laravel/boost` dahulu. Jika tidak ada dan dibutuhkan, jalankan `composer require laravel/boost --dev` lalu `php artisan boost:install`. Pilih Antigravity bila ditawarkan serta hanya fitur yang diperlukan. Cek diff aturan proyek. Koneksi DB harus mengarah ke data uji. |
+| Form, menu profil, dialog dan tabel | [Skill resmi shadcn/ui](https://ui.shadcn.com/docs/skills). Baca konfigurasi proyek, gunakan komponen yang ada lalu tinjau perubahan sebelum menambah komponen lain. |
+| Kinerja React | [Vercel React Best Practices](https://github.com/vercel-labs/agent-skills/tree/main/skills/react-best-practices). Terapkan aturan React dan ukur sebelum serta sesudah. |
+| Arah visual baru | [Taste](https://github.com/Leonxlnx/taste-skill) saat T05 saja jika belum ada arah desain. Hindari menambah dependency khusus hanya untuk meniru contoh. |
+| Memperbaiki satu layar yang sudah ada | [Unslop](https://github.com/heydamir/unslop) untuk satu tinjauan visual setelah fungsi selesai. Jangan meminta Taste dan Unslop mendesain ulang layar yang sama berulang kali. |
+| Menyelidiki bug rumit | [Superpowers](https://github.com/obra/superpowers) opsional. Pilih debugging sistematis bila perlu. Tahap brainstorming dan penulisan rencana baru tidak diperlukan untuk perintah “lanjut”. |
+
+Contoh perintah melalui [Skills CLI](https://github.com/vercel-labs/skills) bila memilih terminal di root proyek. Jalankan hanya baris yang dipilih. Jika nama versi baru berbeda, periksa daftar melalui `npx skills add pemilik/repo --list`. Jangan pilih seluruh koleksi secara otomatis.
+
+```bash
+npx skills add shadcn/ui --skill shadcn --agent antigravity
+npx skills add vercel-labs/agent-skills --skill vercel-react-best-practices --agent antigravity
+npx skills add heydamir/unslop --skill unslop --agent antigravity
+npx skills add Leonxlnx/taste-skill --skill design-taste-frontend --agent antigravity
+npx skills list
+```
+
+**Alternatif tanpa mengetik perintah** — Tempel permintaan ini di Antigravity jika Anda memilih memasang tambahan.
+
+> Di root SiMPus lokal, periksa skill yang sudah tersedia. Pasang hanya skill shadcn dari shadcn/ui, vercel-react-best-practices dari vercel-labs/agent-skills dan unslop dari heydamir/unslop jika belum ada. Gunakan sumber resmi, cakupan proyek dan pertahankan seluruh aturan yang ada. Verifikasi SKILL.md masing-masing dan laporkan nama yang terdeteksi. Jangan mengubah kode aplikasi, database, .env atau mengulang instalasi jika sudah ada.

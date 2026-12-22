@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\Anggota;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -35,11 +36,23 @@ class HandleInertiaRequests extends Middleware
      */
     public function share(Request $request): array
     {
+        $user = $request->user();
+
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $request->user(),
+                'user' => $user instanceof Anggota ? [
+                    'id_anggota' => $user->id_anggota,
+                    'nim_nip' => $user->nim_nip,
+                    'nama_lengkap' => $user->nama_lengkap,
+                    'jenis_anggota' => $user->jenis_anggota,
+                    'status_aktif' => $user->isAktif(),
+                    'permissions' => [
+                        'can_borrow' => $user->isAktif(),
+                        'is_staff' => false,
+                    ],
+                ] : null,
             ],
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
