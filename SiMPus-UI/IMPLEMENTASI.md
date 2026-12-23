@@ -6,10 +6,10 @@ Buka root proyek Laravel saya. Langsung implementasikan revisi UI pada dashboard
 
 Instruksi ini menggantikan arahan lama berwarna krem, serif editorial atau hijau pucat untuk **ruang internal**. Acuan utama adalah empat PNG dalam folder ini. Buka gambarnya, jangan hanya membaca teks. SiMPus.html adalah prototipe lokal yang menunjukkan interaksi dengan data ilustrasi. Buka file di browser lokal bila tersedia dan coba menu Anggota. Jika HTML tidak dapat dijalankan, tetap gunakan PNG. Inspirasi desain dari [Mostafizur Rahaman, Digital Marketing Dashboard](https://dribbble.com/shots/23161326-Digital-Marketing-Dashboard).
 
-| Lebar | Dashboard petugas | Daftar anggota |
-| --- | --- | --- |
+| Lebar        | Dashboard petugas                          | Daftar anggota                         |
+| ------------ | ------------------------------------------ | -------------------------------------- |
 | Desktop 1366 | [Dashboard-1366.png](./Dashboard-1366.png) | [Anggota-1366.png](./Anggota-1366.png) |
-| HP 360 | [Dashboard-360.png](./Dashboard-360.png) | [Anggota-360.png](./Anggota-360.png) |
+| HP 360       | [Dashboard-360.png](./Dashboard-360.png)   | [Anggota-360.png](./Anggota-360.png)   |
 
 Bangun komponen React, TypeScript, Inertia dan shadcn/ui asli. Jangan menanam HTML, memakai iframe, menampilkan PNG sebagai latar, atau menyalin SVG seluruh layar ke aplikasi. Gambar hanya acuan ukuran dan visual. Pakai elemen semantik untuk tabel, tautan, tombol dan formulir. Pertahankan data aktual dari Laravel, seluruh izin, satu halaman login, rute yang masih dipakai, detail, riwayat dan impor BAAK. Jangan buat migration, ubah DB, beri role lewat frontend, deploy atau mengganti auth. Periksa rute internal yang sudah ada. Jangan menambahkan dashboard duplikat. Pertahankan Meja Sirkulasi sebagai jalur operasional.
 

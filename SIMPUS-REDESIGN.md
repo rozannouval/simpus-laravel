@@ -26,17 +26,17 @@ Gunakan satu URL publik /login dengan satu form “NIM atau NIP”, “Kata sand
 
 Buat satu identitas pada login, beranda, dan ruang kerja internal. Gunakan warna hijau tinta untuk tindakan, kertas hangat untuk latar, dan ujung penanda halaman berwarna kuning madu sebagai ciri khas. Pakai motif ini sekali pada wordmark SiMPus atau buku yang paling dekat jatuh tempo. Jangan mengulangnya di setiap panel. Pertahankan nama STMIK-MI dan logo resmi jika tersedia. Jangan menciptakan lambang kampus baru.
 
-| Token | Warna | Penggunaan |
-| --- | --- | --- |
-| primary / foreground | #125849 / #FFFFFF | Tombol Cari, Masuk, dan aksi utama pada layar terkait |
-| secondary / foreground | #DAEBE2 / #103D34 | Aksi sekunder, navigasi aktif, Pindai QR |
-| brand-accent / foreground | #F3BA57 / #173B32 | Penanda halaman atau sorotan terpilih, gunakan hemat |
-| background / foreground | #F7F6EF / #172B26 | Kanvas kertas dan teks |
-| card / border | #FFFFFF / #DCE2D9 | Permukaan seperlunya dan pemisah dekoratif |
-| muted-foreground | #5C675F | Pengarang dan informasi tambahan di latar terang |
-| warning / foreground | #FFEAC5 / #632D0E | Jatuh tempo mendekat, selalu sertai teks |
-| destructive / foreground | #A44129 / #FCFBF6 | Terlambat, gagal dan tindakan destruktif |
-| ring | #125849 | Fokus terlihat pada latar terang, pakai ring terang pada permukaan gelap |
+| Token                     | Warna             | Penggunaan                                                               |
+| ------------------------- | ----------------- | ------------------------------------------------------------------------ |
+| primary / foreground      | #125849 / #FFFFFF | Tombol Cari, Masuk, dan aksi utama pada layar terkait                    |
+| secondary / foreground    | #DAEBE2 / #103D34 | Aksi sekunder, navigasi aktif, Pindai QR                                 |
+| brand-accent / foreground | #F3BA57 / #173B32 | Penanda halaman atau sorotan terpilih, gunakan hemat                     |
+| background / foreground   | #F7F6EF / #172B26 | Kanvas kertas dan teks                                                   |
+| card / border             | #FFFFFF / #DCE2D9 | Permukaan seperlunya dan pemisah dekoratif                               |
+| muted-foreground          | #5C675F           | Pengarang dan informasi tambahan di latar terang                         |
+| warning / foreground      | #FFEAC5 / #632D0E | Jatuh tempo mendekat, selalu sertai teks                                 |
+| destructive / foreground  | #A44129 / #FCFBF6 | Terlambat, gagal dan tindakan destruktif                                 |
+| ring                      | #125849           | Fokus terlihat pada latar terang, pakai ring terang pada permukaan gelap |
 
 Pusatkan token pada CSS variables sesuai versi Tailwind dan shadcn lokal. Gunakan accent bawaan shadcn yang lembut untuk hover menu agar seluruh dropdown tidak menjadi kuning. Pakai brand-accent khusus identitas. Sesuaikan token sidebar, chart, input, hover dan disabled. Jangan menyalin hex ke setiap komponen. Light mode untuk kunjungan pertama, hormati pilihan eksplisit pengguna. Dark mode memakai latar hijau arang, permukaan berjenjang dan teks terang. Uji kontras kedua tema, fokus serta batas input.
 
