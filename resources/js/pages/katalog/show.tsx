@@ -17,6 +17,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { index as katalogIndex } from '@/routes/katalog';
+import { index as pindaiIndex } from '@/routes/pindai';
 import type { KoleksiItem } from '@/types/katalog';
 
 type Props = {
@@ -191,9 +192,9 @@ export default function KatalogShow({ isSyntheticDemo, item, backUrl }: Props) {
                                     </span>
                                 </div>
                                 <Button variant="secondary" asChild>
-                                    <Link href={backUrl}>
+                                    <Link href={pindaiIndex()}>
                                         <QrCode data-icon="inline-start" />
-                                        Kembali ke daftar
+                                        Pindai QR
                                     </Link>
                                 </Button>
                             </div>

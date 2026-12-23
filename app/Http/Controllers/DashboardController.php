@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Anggota;
+use App\Models\Koleksi;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -159,7 +160,7 @@ class DashboardController extends Controller
                     'tersedia' => (int) $row->tersedia,
                     'lokasi_rak' => $row->lokasi_rak !== null ? (string) $row->lokasi_rak : null,
                     'sinopsis' => $row->sinopsis !== null ? (string) $row->sinopsis : null,
-                    'cover_image' => $row->cover_image !== null ? (string) $row->cover_image : null,
+                    'cover_image' => Koleksi::resolveCoverUrl($row->cover_image !== null ? (string) $row->cover_image : null),
                 ])->all());
             }
         }

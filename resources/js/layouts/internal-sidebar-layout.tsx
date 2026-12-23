@@ -1,6 +1,7 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     BarChart3,
+    BookOpen,
     ChevronDown,
     HelpCircle,
     LayoutGrid,
@@ -53,6 +54,7 @@ import { cn } from '@/lib/utils';
 import { dashboard as internalDashboard } from '@/routes/internal';
 import { index as anggotaIndex } from '@/routes/petugas/anggota';
 import { index as imporIndex } from '@/routes/petugas/impor-anggota';
+import { index as koleksiIndex } from '@/routes/petugas/koleksi';
 import type { BreadcrumbItem } from '@/types';
 
 type InternalNavItem = {
@@ -294,6 +296,12 @@ export default function InternalSidebarLayout({
                   icon: LayoutGrid,
               },
               {
+                  title: 'Koleksi',
+                  href: koleksiIndex.url(),
+                  matchPrefix: '/petugas/koleksi',
+                  icon: BookOpen,
+              },
+              {
                   title: 'Anggota',
                   href: anggotaIndex.url(),
                   matchPrefix: '/petugas/anggota',
@@ -497,7 +505,7 @@ export default function InternalSidebarLayout({
                         </div>
                         <p className="border-t border-border pt-3 text-[13px] leading-relaxed text-muted-foreground">
                             {isPetugas
-                                ? 'Gunakan menu Anggota untuk mencari dan memperbarui kontak, atau Impor BAAK untuk sinkronisasi berkas XLSX/CSV.'
+                                ? 'Gunakan menu Koleksi untuk mengelola judul, stok, sampul dan label QR, menu Anggota untuk mencari dan memperbarui kontak, atau Impor BAAK untuk sinkronisasi berkas XLSX/CSV.'
                                 : 'Akses pimpinan bersifat baca saja untuk memantau metrik peminjaman, keterlambatan, dan ketersediaan koleksi.'}
                         </p>
                         <div className="flex justify-end pt-1">

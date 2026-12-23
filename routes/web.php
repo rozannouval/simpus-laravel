@@ -6,6 +6,8 @@ use App\Http\Controllers\Internal\InternalDashboardController;
 use App\Http\Controllers\KatalogController;
 use App\Http\Controllers\Petugas\AnggotaController;
 use App\Http\Controllers\Petugas\ImporAnggotaController;
+use App\Http\Controllers\Petugas\KoleksiController;
+use App\Http\Controllers\PindaiController;
 use App\Http\Middleware\EnsureAnggotaAktif;
 use App\Http\Middleware\EnsurePenggunaInternalAktif;
 use Illuminate\Support\Facades\Auth;
@@ -37,10 +39,48 @@ Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
     Route::get('katalog/{idBuku}', [KatalogController::class, 'show'])
         ->whereNumber('idBuku')
         ->name('katalog.show');
+
+    Route::prefix('pindai')
+        ->name('pindai.')
+        ->group(function () {
+            Route::get('/', [PindaiController::class, 'index'])->name('index');
+            Route::post('cari', [PindaiController::class, 'cari'])->name('cari');
+            Route::post('pratinjau', [PindaiController::class, 'pratinjau'])->name('pratinjau');
+        });
 });
 
 Route::middleware([EnsurePenggunaInternalAktif::class])->group(function () {
     Route::get('internal/dashboard', [InternalDashboardController::class, 'index'])->name('internal.dashboard');
+
+    Route::prefix('petugas/koleksi')
+        ->name('petugas.koleksi.')
+        ->group(function () {
+            Route::get('/', [KoleksiController::class, 'index'])
+                ->middleware('can:viewAny,App\Models\Koleksi')
+                ->name('index');
+            Route::get('buat', [KoleksiController::class, 'create'])
+                ->middleware('can:create,App\Models\Koleksi')
+                ->name('create');
+            Route::post('/', [KoleksiController::class, 'store'])
+                ->middleware('can:create,App\Models\Koleksi')
+                ->name('store');
+            Route::get('{koleksi}', [KoleksiController::class, 'show'])
+                ->whereNumber('koleksi')
+                ->middleware('can:view,koleksi')
+                ->name('show');
+            Route::patch('{koleksi}', [KoleksiController::class, 'update'])
+                ->whereNumber('koleksi')
+                ->middleware('can:update,koleksi')
+                ->name('update');
+            Route::delete('{koleksi}', [KoleksiController::class, 'destroy'])
+                ->whereNumber('koleksi')
+                ->middleware('can:delete,koleksi')
+                ->name('destroy');
+            Route::get('{koleksi}/label-qr', [KoleksiController::class, 'labelQr'])
+                ->whereNumber('koleksi')
+                ->middleware('can:view,koleksi')
+                ->name('label-qr');
+        });
 
     Route::prefix('petugas/anggota')
         ->name('petugas.anggota.')

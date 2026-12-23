@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, Home, UserRound } from 'lucide-react';
+import { BookOpen, Home, QrCode, UserRound } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -14,6 +14,7 @@ import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as katalogIndex } from '@/routes/katalog';
+import { index as pindaiIndex } from '@/routes/pindai';
 import { edit as profileEdit } from '@/routes/profile';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
@@ -32,6 +33,11 @@ const desktopNavItems: NavItem[] = [
         href: katalogIndex(),
         icon: BookOpen,
     },
+    {
+        title: 'Pindai',
+        href: pindaiIndex(),
+        icon: QrCode,
+    },
 ];
 
 const mobileNavItems: NavItem[] = [
@@ -44,6 +50,11 @@ const mobileNavItems: NavItem[] = [
         title: 'Katalog',
         href: katalogIndex(),
         icon: BookOpen,
+    },
+    {
+        title: 'Pindai',
+        href: pindaiIndex(),
+        icon: QrCode,
     },
     {
         title: 'Akun',
@@ -175,7 +186,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                 className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
                 aria-label="Navigasi seluler"
             >
-                <div className="mx-auto grid h-16 max-w-md grid-cols-3">
+                <div className="mx-auto grid h-16 max-w-md grid-cols-4">
                     {mobileNavItems.map((item) => {
                         const active = isCurrentOrParentUrl(item.href);
 

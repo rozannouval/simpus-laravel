@@ -28,6 +28,30 @@ class Koleksi extends Model
 {
     public const UPDATED_AT = null;
 
+    /**
+     * @var list<string>
+     */
+    public const JENIS_KOLEKSI = [
+        'buku_komputer',
+        'buku_umum',
+        'majalah',
+        'jurnal',
+        'referensi',
+        'buku_digital',
+    ];
+
+    /**
+     * @var array<string, string>
+     */
+    public const JENIS_LABELS = [
+        'buku_komputer' => 'Buku Komputer',
+        'buku_umum' => 'Buku Umum',
+        'majalah' => 'Majalah',
+        'jurnal' => 'Jurnal',
+        'referensi' => 'Referensi',
+        'buku_digital' => 'Buku Digital',
+    ];
+
     protected $table = 'koleksi';
 
     protected $primaryKey = 'id_buku';
@@ -63,6 +87,41 @@ class Koleksi extends Model
             'tersedia' => 'integer',
             'created_at' => 'datetime',
         ];
+    }
+
+    public static function resolveCoverUrl(?string $coverImage): ?string
+    {
+        if ($coverImage === null) {
+            return null;
+        }
+
+        $trimmed = trim($coverImage);
+        if ($trimmed === '' || str_contains($trimmed, '..')) {
+            return null;
+        }
+
+        $lower = strtolower($trimmed);
+        foreach (['http://', 'https://', '//', 'data:', 'javascript:'] as $prefix) {
+            if (str_starts_with($lower, $prefix)) {
+                return null;
+            }
+        }
+
+        if (str_starts_with($trimmed, '/storage/')) {
+            return $trimmed;
+        }
+
+        return '/storage/'.ltrim($trimmed, '/');
+    }
+
+    public function coverUrl(): ?string
+    {
+        return self::resolveCoverUrl($this->cover_image);
+    }
+
+    public function kodeQr(): string
+    {
+        return 'SIMPUS:BOOK:'.$this->id_buku;
     }
 
     /**

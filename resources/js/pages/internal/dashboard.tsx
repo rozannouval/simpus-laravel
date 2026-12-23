@@ -39,6 +39,7 @@ import {
     show as anggotaShow,
 } from '@/routes/petugas/anggota';
 import { index as imporIndex } from '@/routes/petugas/impor-anggota';
+import { index as koleksiIndex } from '@/routes/petugas/koleksi';
 
 type Ringkasan = {
     anggota_total: number;
@@ -268,12 +269,26 @@ export default function InternalDashboard({
                                 <h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
                                     Ketersediaan buku
                                 </h2>
-                                <span className="text-[12px] text-muted-foreground tabular-nums">
-                                    {numberFmt.format(ketersediaanBuku.total)}{' '}
-                                    {ketersediaanBuku.mode === 'eksemplar'
-                                        ? 'salinan'
-                                        : 'unit'}
-                                </span>
+                                <div className="flex items-center gap-2">
+                                    <span className="text-[12px] text-muted-foreground tabular-nums">
+                                        {numberFmt.format(
+                                            ketersediaanBuku.total,
+                                        )}{' '}
+                                        {ketersediaanBuku.mode === 'eksemplar'
+                                            ? 'salinan'
+                                            : 'unit'}
+                                    </span>
+                                    <Link
+                                        href={koleksiIndex()}
+                                        aria-label="Kelola daftar koleksi"
+                                        className="inline-flex size-8 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                    >
+                                        <ArrowUpRight
+                                            className="size-4"
+                                            aria-hidden="true"
+                                        />
+                                    </Link>
+                                </div>
                             </div>
 
                             <BookAvailabilityDonut

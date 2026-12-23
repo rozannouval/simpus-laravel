@@ -28,6 +28,8 @@ class ProfileUpdateRequest extends FormRequest
      */
     public function rules(): array
     {
-        return $this->profileRules($this->user()->id);
+        $identifier = $this->user()?->getAuthIdentifier();
+
+        return $this->profileRules(is_int($identifier) ? $identifier : null);
     }
 }

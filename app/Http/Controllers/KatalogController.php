@@ -2,7 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Koleksi;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -18,6 +22,27 @@ class KatalogController extends Controller
         ['value' => 'jurnal', 'label' => 'Jurnal'],
         ['value' => 'referensi', 'label' => 'Referensi'],
         ['value' => 'buku_digital', 'label' => 'Buku Digital'],
+    ];
+
+    /**
+     * Public columns exposed to members; never includes rfid_tag_id or digital_file_path.
+     *
+     * @var list<string>
+     */
+    private const PUBLIC_COLUMNS = [
+        'id_buku',
+        'isbn',
+        'judul',
+        'pengarang',
+        'penerbit',
+        'tahun_terbit',
+        'jenis_koleksi',
+        'kategori',
+        'jumlah_eksemplar',
+        'tersedia',
+        'lokasi_rak',
+        'sinopsis',
+        'cover_image',
     ];
 
     public function index(Request $request): Response
@@ -36,6 +61,183 @@ class KatalogController extends Controller
         $perPage = (int) ($validated['per_page'] ?? 12);
         $requestedPage = (int) ($validated['page'] ?? 1);
 
+        if ($this->shouldUseSyntheticFallback()) {
+            return $this->renderSyntheticIndex($query, $jenis, $onlyAvailable, $perPage, $requestedPage);
+        }
+
+        /** @var Builder<Koleksi> $builder */
+        $builder = Koleksi::query()->select(self::PUBLIC_COLUMNS);
+        $hasFilters = false;
+
+        if ($jenis !== '') {
+            $hasFilters = true;
+            $builder->where('jenis_koleksi', $jenis);
+        }
+
+        if ($onlyAvailable) {
+            $hasFilters = true;
+            $builder->where(static function (Builder $sub): void {
+                $sub->where('jenis_koleksi', 'buku_digital')
+                    ->orWhere(static function (Builder $physical): void {
+                        $physical->whereIn('jenis_koleksi', ['buku_komputer', 'buku_umum'])
+                            ->where('tersedia', '>', 0);
+                    });
+            });
+        }
+
+        if ($query !== '') {
+            $hasFilters = true;
+            $needle = '%'.$query.'%';
+            $builder->where(static function (Builder $sub) use ($needle): void {
+                $sub->where('judul', 'like', $needle)
+                    ->orWhere('pengarang', 'like', $needle)
+                    ->orWhere('isbn', 'like', $needle)
+                    ->orWhere('kategori', 'like', $needle)
+                    ->orWhere('lokasi_rak', 'like', $needle)
+                    ->orWhereRaw('CAST(tahun_terbit AS CHAR) LIKE ?', [$needle]);
+            });
+        }
+
+        $builder->orderByDesc('id_buku');
+
+        $paginator = $builder->paginate($perPage, self::PUBLIC_COLUMNS, 'page', $requestedPage);
+        $lastPage = max(1, $paginator->lastPage());
+        if ($requestedPage > $lastPage && $paginator->total() > 0) {
+            $paginator = $builder->paginate($perPage, self::PUBLIC_COLUMNS, 'page', $lastPage);
+        }
+
+        $totalFiltered = $paginator->total();
+        $totalKeseluruhan = $hasFilters ? Koleksi::query()->count() : $totalFiltered;
+
+        $pagedItems = array_values(array_map(
+            fn (Koleksi $row): array => $this->mapKoleksiRow($row),
+            $paginator->items(),
+        ));
+
+        return Inertia::render('katalog/index', [
+            'isSyntheticDemo' => false,
+            'koleksi' => $pagedItems,
+            'totalKeseluruhan' => $totalKeseluruhan,
+            'filters' => [
+                'q' => $query,
+                'jenis' => $jenis,
+                'tersedia' => $onlyAvailable,
+            ],
+            'pagination' => [
+                'current_page' => min(max(1, $paginator->currentPage()), $lastPage),
+                'last_page' => $lastPage,
+                'per_page' => $perPage,
+                'total' => $totalFiltered,
+            ],
+            'jenisOptions' => self::JENIS_OPTIONS,
+        ]);
+    }
+
+    public function show(Request $request, int $idBuku): Response
+    {
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'jenis' => ['nullable', 'string', 'in:buku_komputer,buku_umum,majalah,jurnal,referensi,buku_digital'],
+            'tersedia' => ['nullable', 'boolean'],
+            'page' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $backParams = [];
+        if (isset($validated['q']) && trim((string) $validated['q']) !== '') {
+            $backParams['q'] = trim((string) $validated['q']);
+        }
+        if (isset($validated['jenis']) && (string) $validated['jenis'] !== '') {
+            $backParams['jenis'] = (string) $validated['jenis'];
+        }
+        if (! empty($validated['tersedia'])) {
+            $backParams['tersedia'] = '1';
+        }
+        if (isset($validated['page']) && (int) $validated['page'] > 1) {
+            $backParams['page'] = (string) (int) $validated['page'];
+        }
+
+        if ($this->shouldUseSyntheticFallback()) {
+            $allItems = $this->syntheticCatalog();
+            $found = null;
+
+            foreach ($allItems as $item) {
+                if ($item['id_buku'] === $idBuku) {
+                    $found = $item;
+                    break;
+                }
+            }
+
+            abort_if($found === null, 404);
+
+            return Inertia::render('katalog/show', [
+                'isSyntheticDemo' => true,
+                'item' => $found,
+                'backUrl' => route('katalog.index', $backParams),
+                'backQuery' => $backParams,
+            ]);
+        }
+
+        $koleksi = Koleksi::query()
+            ->select(self::PUBLIC_COLUMNS)
+            ->findOrFail($idBuku);
+
+        return Inertia::render('katalog/show', [
+            'isSyntheticDemo' => false,
+            'item' => $this->mapKoleksiRow($koleksi),
+            'backUrl' => route('katalog.index', $backParams),
+            'backQuery' => $backParams,
+        ]);
+    }
+
+    private function shouldUseSyntheticFallback(): bool
+    {
+        return DB::connection()->getDriverName() === 'sqlite'
+            && ! Schema::hasTable('koleksi');
+    }
+
+    /**
+     * @return array{
+     *     id_buku: int,
+     *     isbn: string|null,
+     *     judul: string,
+     *     pengarang: string,
+     *     penerbit: string|null,
+     *     tahun_terbit: int|null,
+     *     jenis_koleksi: string,
+     *     kategori: string|null,
+     *     jumlah_eksemplar: int,
+     *     tersedia: int,
+     *     lokasi_rak: string|null,
+     *     sinopsis: string|null,
+     *     cover_image: string|null
+     * }
+     */
+    private function mapKoleksiRow(Koleksi $row): array
+    {
+        return [
+            'id_buku' => (int) $row->id_buku,
+            'isbn' => $row->isbn,
+            'judul' => $row->judul,
+            'pengarang' => $row->pengarang ?? 'Anonim',
+            'penerbit' => $row->penerbit,
+            'tahun_terbit' => $row->tahun_terbit,
+            'jenis_koleksi' => $row->jenis_koleksi,
+            'kategori' => $row->kategori,
+            'jumlah_eksemplar' => (int) $row->jumlah_eksemplar,
+            'tersedia' => (int) $row->tersedia,
+            'lokasi_rak' => $row->lokasi_rak,
+            'sinopsis' => $row->sinopsis,
+            'cover_image' => $row->coverUrl(),
+        ];
+    }
+
+    private function renderSyntheticIndex(
+        string $query,
+        string $jenis,
+        bool $onlyAvailable,
+        int $perPage,
+        int $requestedPage,
+    ): Response {
         $allItems = $this->syntheticCatalog();
 
         $filtered = array_values(array_filter(
@@ -95,49 +297,6 @@ class KatalogController extends Controller
                 'total' => $totalFiltered,
             ],
             'jenisOptions' => self::JENIS_OPTIONS,
-        ]);
-    }
-
-    public function show(Request $request, int $idBuku): Response
-    {
-        $allItems = $this->syntheticCatalog();
-        $found = null;
-
-        foreach ($allItems as $item) {
-            if ($item['id_buku'] === $idBuku) {
-                $found = $item;
-                break;
-            }
-        }
-
-        abort_if($found === null, 404);
-
-        $validated = $request->validate([
-            'q' => ['nullable', 'string', 'max:100'],
-            'jenis' => ['nullable', 'string', 'in:buku_komputer,buku_umum,majalah,jurnal,referensi,buku_digital'],
-            'tersedia' => ['nullable', 'boolean'],
-            'page' => ['nullable', 'integer', 'min:1'],
-        ]);
-
-        $backParams = [];
-        if (isset($validated['q']) && trim((string) $validated['q']) !== '') {
-            $backParams['q'] = trim((string) $validated['q']);
-        }
-        if (isset($validated['jenis']) && (string) $validated['jenis'] !== '') {
-            $backParams['jenis'] = (string) $validated['jenis'];
-        }
-        if (! empty($validated['tersedia'])) {
-            $backParams['tersedia'] = '1';
-        }
-        if (isset($validated['page']) && (int) $validated['page'] > 1) {
-            $backParams['page'] = (string) (int) $validated['page'];
-        }
-
-        return Inertia::render('katalog/show', [
-            'isSyntheticDemo' => true,
-            'item' => $found,
-            'backUrl' => route('katalog.index', $backParams),
-            'backQuery' => $backParams,
         ]);
     }
 
@@ -263,7 +422,7 @@ class KatalogController extends Controller
                 'jumlah_eksemplar' => 0,
                 'tersedia' => 0,
                 'lokasi_rak' => null,
-                'sinopsis' => 'Buku elektronik mengenai autentikasi, otorisasi, perlindungan CSRF, dan validasi input. Tidak mengurangi stok fisik.',
+                'sinopsis' => 'Buku elektronik mengenai autentikasi, otorisasi, CSRF, dan validasi input. Tidak mengurangi stok fisik.',
                 'cover_image' => null,
             ],
         ];

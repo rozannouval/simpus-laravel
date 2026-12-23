@@ -1,11 +1,5 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    AlertTriangle,
-    ArrowRight,
-    BookOpen,
-    QrCode,
-    Search,
-} from 'lucide-react';
+import { AlertTriangle, ArrowRight, QrCode, Search } from 'lucide-react';
 import { type FormEvent, useRef, useState } from 'react';
 import { BookCard } from '@/components/simpus/book-card';
 import { BookCover } from '@/components/simpus/book-cover';
@@ -13,19 +7,12 @@ import { BookDetailDialog } from '@/components/simpus/book-detail-dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as katalogIndex } from '@/routes/katalog';
+import { index as pindaiIndex } from '@/routes/pindai';
 import type {
     DashboardRingkasan,
     KategoriRingkasanItem,
@@ -58,8 +45,6 @@ export default function Dashboard({
     const searchInputRef = useRef<HTMLInputElement>(null);
     const [searchQuery, setSearchQuery] = useState('');
     const [selectedBook, setSelectedBook] = useState<KoleksiItem | null>(null);
-    const [qrDialogOpen, setQrDialogOpen] = useState(false);
-    const [qrInput, setQrInput] = useState('');
 
     const handleSearchSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -69,31 +54,6 @@ export default function Dashboard({
                 ? katalogIndex.url({ query: { q: trimmed } })
                 : katalogIndex.url(),
         );
-    };
-
-    const handleQrSubmit = (event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        const normalized = qrInput.trim();
-        if (!normalized) {
-            return;
-        }
-
-        const matchedId = normalized.match(/^SIMPUS:BOOK:(\d+)$/i)?.[1];
-        if (matchedId) {
-            const found = koleksiTerbaru.find(
-                (item) => String(item.id_buku) === matchedId,
-            );
-            if (found) {
-                setQrDialogOpen(false);
-                setQrInput('');
-                setSelectedBook(found);
-                return;
-            }
-        }
-
-        setQrDialogOpen(false);
-        setQrInput('');
-        router.get(katalogIndex.url({ query: { q: normalized } }));
     };
 
     const displayFirstName = user ? getFirstName(user.nama_lengkap) : 'Anggota';
@@ -159,16 +119,17 @@ export default function Dashboard({
                         </form>
 
                         <Button
-                            type="button"
                             variant="secondary"
                             className="h-11 shrink-0 px-4 font-semibold"
-                            onClick={() => setQrDialogOpen(true)}
+                            asChild
                         >
-                            <QrCode
-                                data-icon="inline-start"
-                                strokeWidth={1.75}
-                            />
-                            Pindai QR
+                            <Link href={pindaiIndex()}>
+                                <QrCode
+                                    data-icon="inline-start"
+                                    strokeWidth={1.75}
+                                />
+                                Pindai QR
+                            </Link>
                         </Button>
                     </div>
                 </section>
@@ -359,55 +320,6 @@ export default function Dashboard({
                 item={selectedBook}
                 onClose={() => setSelectedBook(null)}
             />
-
-            <Dialog open={qrDialogOpen} onOpenChange={setQrDialogOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle className="font-display text-2xl font-bold">
-                            Pindai QR buku
-                        </DialogTitle>
-                        <DialogDescription>
-                            Pemindaian kamera langsung memerlukan perangkat
-                            HTTPS. Masukkan kode QR atau kata kunci buku di
-                            bawah ini untuk mencari koleksi.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <form
-                        onSubmit={handleQrSubmit}
-                        className="flex flex-col gap-4"
-                    >
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor="qr-code-input">
-                                Kode QR atau kata kunci buku
-                            </Label>
-                            <Input
-                                id="qr-code-input"
-                                value={qrInput}
-                                onChange={(e) => setQrInput(e.target.value)}
-                                placeholder="Contoh: SIMPUS:BOOK:101"
-                                autoComplete="off"
-                                spellCheck={false}
-                            />
-                        </div>
-
-                        <DialogFooter className="gap-2 sm:justify-between">
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                asChild
-                                onClick={() => setQrDialogOpen(false)}
-                            >
-                                <Link href={katalogIndex()}>
-                                    <BookOpen data-icon="inline-start" />
-                                    Buka katalog
-                                </Link>
-                            </Button>
-                            <Button type="submit">Cari koleksi</Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
         </>
     );
 }
