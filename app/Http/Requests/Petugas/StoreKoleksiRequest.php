@@ -2,8 +2,8 @@
 
 namespace App\Http\Requests\Petugas;
 
+use App\Models\Anggota;
 use App\Models\Koleksi;
-use App\Models\PenggunaInternal;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -13,9 +13,9 @@ class StoreKoleksiRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $actor = $this->user('internal');
+        $actor = $this->user('web');
 
-        return $actor instanceof PenggunaInternal
+        return $actor instanceof Anggota
             && Gate::forUser($actor)->allows('create', Koleksi::class);
     }
 

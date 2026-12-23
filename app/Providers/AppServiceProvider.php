@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Models\Anggota;
 use App\Models\Koleksi;
 use App\Models\Peminjaman;
-use App\Models\PenggunaInternal;
 use App\Policies\AnggotaPolicy;
 use App\Policies\KoleksiPolicy;
 use App\Policies\PeminjamanPolicy;
@@ -36,7 +35,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register authorization gates for internal staff and leadership roles.
+     * Register authorization gates based on unified Anggota role & jenis_anggota.
      */
     protected function configureGates(): void
     {
@@ -44,9 +43,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Koleksi::class, KoleksiPolicy::class);
         Gate::policy(Peminjaman::class, PeminjamanPolicy::class);
 
-        Gate::define('impor-anggota', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && $user->isPetugas());
-        Gate::define('kelola-perpustakaan', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && $user->isPetugas());
-        Gate::define('akses-laporan-pimpinan', static fn (mixed $user): bool => $user instanceof PenggunaInternal && $user->isAktif() && ($user->isPetugas() || $user->isPimpinan()));
+        Gate::define('impor-anggota', static fn (mixed $user): bool => $user instanceof Anggota && $user->isAktif() && $user->isPetugas());
+        Gate::define('kelola-perpustakaan', static fn (mixed $user): bool => $user instanceof Anggota && $user->isAktif() && $user->isPetugas());
+        Gate::define('akses-laporan-pimpinan', static fn (mixed $user): bool => $user instanceof Anggota && $user->isAktif() && $user->isInternal());
+        Gate::define('pinjam-buku', static fn (mixed $user): bool => $user instanceof Anggota && $user->bolehMeminjam());
+        Gate::define('ubah-role-anggota', static fn (mixed $user): bool => false);
     }
 
     /**

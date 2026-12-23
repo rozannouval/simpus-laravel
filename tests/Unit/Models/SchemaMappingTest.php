@@ -54,12 +54,13 @@ test('all nine Jalur B models map table, primary key, incrementing, key type, an
     }
 });
 
-test('anggota and pengguna_internal auth contracts hide password_hash and disable remember token column', function () {
+test('anggota auth contract hides password_hash, supports pegawai and role helpers, and disables remember token column', function () {
     $anggota = new Anggota([
         'id_anggota' => 'ANG001',
         'nim_nip' => '001234',
         'nama_lengkap' => 'Ayu Laras',
         'jenis_anggota' => 'mahasiswa',
+        'role' => 'anggota',
         'status_aktif' => true,
         'password_hash' => 'rahasia-uji',
     ]);
@@ -70,30 +71,48 @@ test('anggota and pengguna_internal auth contracts hide password_hash and disabl
         ->and($anggota->toArray())->not->toHaveKey('password_hash')
         ->and($anggota->isAktif())->toBeTrue()
         ->and($anggota->isMahasiswa())->toBeTrue()
-        ->and($anggota->isDosen())->toBeFalse();
+        ->and($anggota->isDosen())->toBeFalse()
+        ->and($anggota->isPegawai())->toBeFalse()
+        ->and($anggota->isAnggotaBiasa())->toBeTrue()
+        ->and($anggota->isInternal())->toBeFalse()
+        ->and($anggota->bolehMeminjam())->toBeTrue();
 
-    $internal = new PenggunaInternal([
-        'id_pengguna' => 'STF001',
-        'nip' => '19880101',
+    $dosenPimpinan = new Anggota([
+        'id_anggota' => 'DSN001',
+        'nim_nip' => '19880102',
+        'nama_lengkap' => 'Dr. Dosen Pimpinan',
+        'email' => 'dosen-pmp@example.invalid',
+        'jenis_anggota' => 'dosen',
+        'role' => 'pimpinan',
+        'status_aktif' => true,
+        'password_hash' => 'rahasia-dsn',
+    ]);
+
+    expect($dosenPimpinan->isDosen())->toBeTrue()
+        ->and($dosenPimpinan->isPimpinan())->toBeTrue()
+        ->and($dosenPimpinan->isInternal())->toBeTrue()
+        ->and($dosenPimpinan->bolehMeminjam())->toBeTrue();
+
+    $pegawaiPetugas = new Anggota([
+        'id_anggota' => 'STF001',
+        'nim_nip' => '19880101',
         'nama_lengkap' => 'Petugas Uji',
         'email' => 'petugas@example.invalid',
+        'jenis_anggota' => 'pegawai',
         'role' => 'petugas',
-        'status_aktif' => false,
+        'status_aktif' => true,
         'password_hash' => 'rahasia-staf',
     ]);
 
-    expect($internal->getAuthPasswordName())->toBe('password_hash')
-        ->and($internal->getRememberTokenName())->toBe('')
-        ->and($internal->getHidden())->toContain('password_hash')
-        ->and($internal->toArray())->not->toHaveKey('password_hash')
-        ->and($internal->isAktif())->toBeFalse()
-        ->and($internal->isPetugas())->toBeTrue()
-        ->and($internal->isPimpinan())->toBeFalse();
+    expect($pegawaiPetugas->isPegawai())->toBeTrue()
+        ->and($pegawaiPetugas->isPetugas())->toBeTrue()
+        ->and($pegawaiPetugas->isPimpinan())->toBeFalse()
+        ->and($pegawaiPetugas->isInternal())->toBeTrue()
+        ->and($pegawaiPetugas->bolehMeminjam())->toBeFalse();
 });
 
-test('model relationships match Jalur B (R1-R5) foreign and owner keys', function () {
+test('model relationships match unified anggota foreign and owner keys', function () {
     $anggota = new Anggota;
-    $internal = new PenggunaInternal;
     $koleksi = new Koleksi;
     $eksemplar = new Eksemplar;
     $peminjaman = new Peminjaman;
@@ -104,13 +123,21 @@ test('model relationships match Jalur B (R1-R5) foreign and owner keys', functio
 
     expect($anggota->peminjaman())->toBeInstanceOf(HasMany::class)
         ->and($anggota->peminjaman()->getForeignKeyName())->toBe('id_anggota')
+        ->and($anggota->transaksiDilayani())->toBeInstanceOf(HasMany::class)
+        ->and($anggota->transaksiDilayani()->getForeignKeyName())->toBe('petugas_id')
+        ->and($anggota->detailDiperiksa())->toBeInstanceOf(HasMany::class)
+        ->and($anggota->detailDiperiksa()->getForeignKeyName())->toBe('petugas_kembali_id')
         ->and($anggota->waitingList()->getForeignKeyName())->toBe('id_anggota')
         ->and($anggota->auditLogs()->getForeignKeyName())->toBe('id_anggota');
 
-    expect($internal->peminjamanDilayani())->toBeInstanceOf(HasMany::class)
-        ->and($internal->peminjamanDilayani()->getForeignKeyName())->toBe('petugas_id')
-        ->and($internal->detailDiperiksa()->getForeignKeyName())->toBe('petugas_kembali_id')
-        ->and($internal->auditLogs()->getForeignKeyName())->toBe('id_pengguna_internal');
+    expect($peminjaman->peminjam())->toBeInstanceOf(BelongsTo::class)
+        ->and($peminjaman->peminjam()->getRelated())->toBeInstanceOf(Anggota::class)
+        ->and($peminjaman->petugas())->toBeInstanceOf(BelongsTo::class)
+        ->and($peminjaman->petugas()->getRelated())->toBeInstanceOf(Anggota::class)
+        ->and($detail->petugasPengembalian())->toBeInstanceOf(BelongsTo::class)
+        ->and($detail->petugasPengembalian()->getRelated())->toBeInstanceOf(Anggota::class)
+        ->and($audit->aktor())->toBeInstanceOf(BelongsTo::class)
+        ->and($audit->aktor()->getRelated())->toBeInstanceOf(Anggota::class);
 
     expect($koleksi->eksemplar())->toBeInstanceOf(HasMany::class)
         ->and($koleksi->eksemplar()->getForeignKeyName())->toBe('id_buku')

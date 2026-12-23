@@ -1,11 +1,14 @@
+import type { JenisAnggota, UserRole } from './auth';
+
 export type AnggotaListItem = {
     id_anggota: string;
     nim_nip: string;
     nama_lengkap: string;
     email: string | null;
     no_telepon: string | null;
-    jenis_anggota: 'mahasiswa' | 'dosen';
+    jenis_anggota: JenisAnggota;
     jurusan_prodi: string | null;
+    role: UserRole;
     status_aktif: boolean;
     tanggal_daftar: string | null;
     pinjaman_aktif_count: number;
@@ -17,8 +20,9 @@ export type AnggotaDetail = {
     nama_lengkap: string;
     email: string | null;
     no_telepon: string | null;
-    jenis_anggota: 'mahasiswa' | 'dosen';
+    jenis_anggota: JenisAnggota;
     jurusan_prodi: string | null;
+    role: UserRole;
     status_aktif: boolean;
     tanggal_daftar: string | null;
     pinjaman_terbuka_count: number;
@@ -48,6 +52,7 @@ export type AnggotaFilters = {
     q: string;
     prodi: string;
     jenis: string;
+    role: string;
     status: string;
 };
 

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Anggota;
 use App\Models\Koleksi;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -25,9 +26,15 @@ class DashboardController extends Controller
         ['value' => 'buku_digital', 'label' => 'Digital'],
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $user = $request->user('web');
+        if ($user instanceof Anggota && ! $user->bolehMeminjam()) {
+            return $user->isInternal()
+                ? redirect()->route('internal.dashboard')
+                : abort(403, 'Akun pegawai belum memiliki hak peminjaman.');
+        }
+
         $idAnggota = $user instanceof Anggota ? $user->id_anggota : null;
 
         $isDemoCatalog = false;

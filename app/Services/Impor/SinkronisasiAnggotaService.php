@@ -158,6 +158,7 @@ final readonly class SinkronisasiAnggotaService
                         }
 
                         $newId = $this->buatIdAnggotaUnik();
+                        $prodiBaru = trim((string) ($row['jurusan_prodi'] ?? ''));
                         Anggota::query()->create([
                             'id_anggota' => $newId,
                             'nim_nip' => $nim,
@@ -165,7 +166,8 @@ final readonly class SinkronisasiAnggotaService
                             'email' => $email,
                             'no_telepon' => (string) $row['no_telepon'],
                             'jenis_anggota' => (string) $row['jenis_anggota'],
-                            'jurusan_prodi' => (string) $row['jurusan_prodi'],
+                            'jurusan_prodi' => $prodiBaru === '' ? null : $prodiBaru,
+                            'role' => 'anggota',
                             'status_aktif' => (bool) ($row['status_aktif'] ?? true),
                             'tanggal_daftar' => $today,
                             'password_hash' => null,
@@ -188,24 +190,25 @@ final readonly class SinkronisasiAnggotaService
                             throw new PratinjauUsangException("Email '{$email}' konflik dengan anggota lain.");
                         }
 
+                        $prodiUbah = trim((string) ($row['jurusan_prodi'] ?? ''));
                         $existing->nama_lengkap = (string) $row['nama_lengkap'];
                         $existing->email = $email;
                         $existing->no_telepon = (string) $row['no_telepon'];
                         $existing->jenis_anggota = (string) $row['jenis_anggota'];
-                        $existing->jurusan_prodi = (string) $row['jurusan_prodi'];
+                        $existing->jurusan_prodi = $prodiUbah === '' ? null : $prodiUbah;
 
                         if (array_key_exists('status_aktif', $row) && is_bool($row['status_aktif'])) {
                             $existing->status_aktif = $row['status_aktif'];
                         }
 
-                        // Jangan mengubah id_anggota, password_hash, tanggal_daftar, atau rfid_tag_id.
+                        // Jangan mengubah id_anggota, role, password_hash, tanggal_daftar, atau rfid_tag_id.
                         $existing->save();
                         $emailOwner[$email] = $nim;
                         $diperbaruiIds[] = $existing->id_anggota;
                     }
 
                     AuditLog::query()->create([
-                        'id_anggota' => null,
+                        'id_anggota' => $operatorInternalId,
                         'id_pengguna_internal' => $operatorInternalId,
                         'aksi' => 'impor_anggota',
                         'deskripsi' => (string) json_encode([
@@ -289,6 +292,7 @@ final readonly class SinkronisasiAnggotaService
      *     no_telepon: string|null,
      *     jenis_anggota: string,
      *     jurusan_prodi: string|null,
+     *     role: string,
      *     status_aktif: bool
      * }>
      */
@@ -301,6 +305,7 @@ final readonly class SinkronisasiAnggotaService
             'no_telepon' => $m->no_telepon,
             'jenis_anggota' => $m->jenis_anggota,
             'jurusan_prodi' => $m->jurusan_prodi,
+            'role' => $m->role ?: 'anggota',
             'status_aktif' => $m->isAktif(),
         ])->all());
     }
@@ -318,6 +323,7 @@ final readonly class SinkronisasiAnggotaService
             'no_telepon' => $m->no_telepon,
             'jenis_anggota' => $m->jenis_anggota,
             'jurusan_prodi' => $m->jurusan_prodi,
+            'role' => $m->role ?: 'anggota',
             'status_aktif' => $m->isAktif(),
             'password_hash_present' => $m->password_hash !== null && $m->password_hash !== '',
         ])->values()->all();

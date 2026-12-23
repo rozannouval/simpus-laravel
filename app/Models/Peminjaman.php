@@ -75,11 +75,19 @@ class Peminjaman extends Model
     }
 
     /**
-     * @return BelongsTo<PenggunaInternal, $this>
+     * @return BelongsTo<Anggota, $this>
+     */
+    public function peminjam(): BelongsTo
+    {
+        return $this->belongsTo(Anggota::class, 'id_anggota', 'id_anggota');
+    }
+
+    /**
+     * @return BelongsTo<Anggota, $this>
      */
     public function petugas(): BelongsTo
     {
-        return $this->belongsTo(PenggunaInternal::class, 'petugas_id', 'id_pengguna');
+        return $this->belongsTo(Anggota::class, 'petugas_id', 'id_anggota');
     }
 
     /**

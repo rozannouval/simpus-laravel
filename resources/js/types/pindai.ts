@@ -1,7 +1,8 @@
+import type { JenisAnggota } from '@/types/auth';
 import type { JenisKoleksi } from '@/types/katalog';
 
 export type RingkasanAturanPinjam = {
-    jenis_anggota: 'mahasiswa' | 'dosen';
+    jenis_anggota: JenisAnggota;
     tanggal_pinjam: string;
     tanggal_pinjam_label: string;
     tanggal_kembali_rencana: string;

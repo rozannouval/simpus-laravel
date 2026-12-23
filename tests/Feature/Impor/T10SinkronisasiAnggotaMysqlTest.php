@@ -231,7 +231,7 @@ test('U23 rejects duplicate confirm token, stale snapshot, and rolls back failed
     }
 });
 
-test('U24 omitting existing member keeps it active and role column is rejected', function () {
+test('U24 omitting existing member keeps it active, role escalation and unknown header are rejected', function () {
     $parser = new ImporAnggotaParser;
     $service = new SinkronisasiAnggotaService;
 
@@ -243,6 +243,7 @@ test('U24 omitting existing member keeps it active and role column is rejected',
         'no_telepon' => '081200000077',
         'jenis_anggota' => 'mahasiswa',
         'jurusan_prodi' => 'Sistem Informasi',
+        'role' => 'anggota',
         'status_aktif' => true,
     ]);
 
@@ -251,8 +252,12 @@ test('U24 omitting existing member keeps it active and role column is rejected',
         '001234,Ayu Baru,ayu-u24@example.invalid,081200000001,Mahasiswa,Sistem Informasi',
     ]));
     $rolePath = makeTempCsvFile(implode("\n", [
-        'nim_nip,nama_lengkap,email,no_telepon,status,jurusan_prodi,role',
-        '001234,Ayu Baru,ayu-u24@example.invalid,081200000001,Mahasiswa,Sistem Informasi,petugas',
+        'nim_nip,nama_lengkap,email,no_telepon,jenis_anggota,jurusan_prodi,role',
+        '001235,Budi Eskalasi,budi-u24@example.invalid,081200000002,mahasiswa,Sistem Informasi,petugas',
+    ]));
+    $unknownHeaderPath = makeTempCsvFile(implode("\n", [
+        'nim_nip,nama_lengkap,email,no_telepon,jenis_anggota,jurusan_prodi,hak_akses',
+        '001236,Citra Header,citra-u24@example.invalid,081200000003,mahasiswa,Sistem Informasi,admin',
     ]));
 
     try {
@@ -263,9 +268,16 @@ test('U24 omitting existing member keeps it active and role column is rejected',
         expect(Anggota::query()->where('nim_nip', '007722')->value('status_aktif'))->toBeTrue();
 
         $parsedRole = $parser->parse($rolePath, 'csv');
-        expect($parsedRole->kesalahanFile)->not->toBeEmpty();
+        expect($parsedRole->kesalahanFile)->toBeEmpty()
+            ->and($parsedRole->barisValid)->toBeEmpty()
+            ->and($parsedRole->barisBermasalah)->toHaveCount(1)
+            ->and($parsedRole->barisBermasalah[0]['alasan'])->not->toBeEmpty();
+
+        $parsedUnknown = $parser->parse($unknownHeaderPath, 'csv');
+        expect($parsedUnknown->kesalahanFile)->not->toBeEmpty();
     } finally {
         @unlink($otherPath);
         @unlink($rolePath);
+        @unlink($unknownHeaderPath);
     }
 });

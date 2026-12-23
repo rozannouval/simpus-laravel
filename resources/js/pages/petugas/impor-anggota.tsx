@@ -211,7 +211,8 @@ export default function ImporAnggotaPage({
                         </span>
                         <span className="text-muted-foreground">
                             {row.data.email} · {row.data.jenis_anggota} ·{' '}
-                            {row.data.jurusan_prodi}
+                            {row.data.jurusan_prodi || '—'} · role:{' '}
+                            {row.data.role}
                         </span>
                     </div>
                 );

@@ -1,39 +1,46 @@
 # SiMPus STMIK-MI | Usulan revisi database untuk diskusi dosen
 
-**22 Desember 2026 · Belum disetujui · Bahan diskusi, tanpa perintah migrasi**
+**23 Desember 2026 · Belum disetujui dosen · Bahan diskusi (expand & migrate diuji pada DB development/test terisolasi)**
 
 ## Keputusan yang dimohon
 
-Kami ingin mempertahankan tujuh tabel BAB IV dan memohon izin menambah **dua tabel** bila login dikelola lokal dan setiap salinan buku wajib dilacak. Setiap bagian dapat diputuskan terpisah. Jika kelas harus tetap identik, kami akan mengikuti pilihan di kolom terakhir.
+Kami ingin mempertahankan tujuh tabel BAB IV dan memohon izin merevisi **R1** menjadi **satu tabel `anggota`** sebagai sumber identitas dan akun seluruh pengguna (tanpa tabel `pengguna_internal` terpisah pada rancangan target), serta menambah tabel **`eksemplar`** (R2) bila setiap salinan buku wajib dilacak. Dengan penyatuan R1, rancangan target menjadi **delapan tabel** bila R2 disetujui (atau **tujuh tabel** bila tanpa R2). Selama masa transisi menuju persetujuan dosen, tabel `pengguna_internal` lama tetap dipertahankan (*expand → migrate → contract*) agar rollback tetap aman.
 
-| ID | Kasus yang belum terwakili | Usulan | Jika tetap tujuh tabel |
+| ID | Kasus yang belum terwakili | Usulan terbaru | Jika tetap kolom BAB IV |
 | --- | --- | --- | --- |
-| R1 | Excel berisi pegawai dan pimpinan, tetapi `jenis_anggota` hanya menerima mahasiswa dan dosen. Asal `petugas_id` tidak didefinisikan. | Tambah `pengguna_internal`, relasikan `peminjaman.petugas_id` dan pelaku internal pada audit. | Gunakan sumber identitas resmi kampus bila tersedia. Tanpa sumber itu, batasi pengujian peran internal pada simulasi. |
+| R1 | Excel berisi pegawai dan pimpinan, tetapi `jenis_anggota` hanya menerima mahasiswa dan dosen. Asal `petugas_id` tidak didefinisikan. | **Penyatuan satu tabel `anggota`**: perluas `jenis_anggota ENUM('mahasiswa','dosen','pegawai') NOT NULL` dan tambah `role ENUM('anggota','petugas','pimpinan') NOT NULL DEFAULT 'anggota'`. Relasikan `peminjaman.petugas_id`, `detail_peminjaman.petugas_kembali_id`, dan `audit_log.id_anggota` (serta kolom transisi `audit_log.id_pengguna_internal`) ke `anggota.id_anggota`. **Tidak perlu tabel `pengguna_internal` terpisah.** | Gunakan sumber identitas resmi kampus bila tersedia. Tanpa sumber itu, batasi pengujian peran internal pada simulasi. |
 | R2 | Lima salinan satu judul punya stok bersama. QR judul tidak menunjukkan salinan mana yang hilang. | Tambah `eksemplar` dan relasi detail ke salinan fisik yang benar. | QR per judul untuk prototipe. Tidak menjanjikan pelacakan per salinan. |
 | R3 | Tiga buku satu transaksi kembali pada hari berbeda. Tanggal aktual hanya ada pada induk. | Simpan tanggal aktual, status dan pemeriksa per detail. | Usulan satu transaksi per buku dalam satu konfirmasi. Jika ditolak, transaksi multibuku hanya dikembalikan utuh. |
 | R4 | Stok dapat negatif dan pinjaman tanpa denda berstatus belum bayar. | Batasi stok, bedakan nominal nol dan tetapkan aturan tagihan. | Validasi di Laravel, kunci baris, tagih hanya nominal positif yang belum lunas. |
 | R5 | Antrean hanya mengenal menunggu, tersedia dan dibatalkan. | Tambah status selesai dan kedaluwarsa, waktu pemberitahuan serta batas pengambilan. | Tampilkan antrean dan ketersediaan. Minta aturan penutupan sebelum mengotomatisasi reservasi. |
 
+**Pemisahan `jenis_anggota` dan `role` pada R1.**
+- `jenis_anggota` menentukan kategori civitas akademika dan kebijakan peminjaman (durasi, kuota, denda, perpanjangan, prioritas antrean).
+- `role` menentukan hak akses aplikasi, dashboard tujuan pasca-login, dan otorisasi modul.
+- Contoh kombinasi valid: `mahasiswa+anggota`, `dosen+anggota`, `pegawai+petugas`, `pegawai+pimpinan`, `dosen+petugas`, `dosen+pimpinan`.
+- Dosen dengan `role` `petugas`/`pimpinan` tetap memiliki hak peminjaman sebagai dosen dan dapat berpindah ruang kerja melalui menu akun tanpa login ulang.
+- `pegawai` **tidak** mendapat hak peminjaman otomatis sampai kebijakan kampus ditetapkan.
+
 **Contoh untuk diskusi.** Dua buku jatuh tempo 8 Maret. Buku pertama kembali tanggal 8 dan buku kedua tanggal 10. Denda mahasiswa seharusnya Rp2.000. Mengalikan keterlambatan buku terakhir dengan kedua buku akan menghasilkan Rp4.000. R3 mempertahankan satu nomor transaksi tanpa menagih buku pertama.
 
-**Mohon konfirmasi juga** apakah pemindaian QR melalui browser HP memenuhi opsi mobile, unit mana yang mengesahkan akses staf, dan apakah pengembalian parsial atau pembayaran per buku wajib. Tarif, kuota, kalender semester, hak antrean dan akses pertama perlu keputusan operasional tersendiri.
+**Mohon konfirmasi juga** apakah pemindaian QR melalui browser HP memenuhi opsi mobile, unit mana yang mengesahkan akses staf, kebijakan peminjaman bagi `pegawai`, serta apakah pengembalian parsial atau pembayaran per buku wajib. Tarif, kuota, kalender semester, hak antrean dan akses pertama perlu keputusan operasional tersendiri.
 
-| Keputusan | R1 | R2 | R3 | R4 | R5 |
+| Keputusan | R1 (revisi satu tabel `anggota`) | R2 | R3 | R4 | R5 |
 | --- | --- | --- | --- | --- | --- |
-| Status | Terbuka | Terbuka | Terbuka | Terbuka | Terbuka |
-| Tanggal dan pemberi persetujuan | — | — | — | — | — |
-| Catatan atau alternatif | — | — | — | — | — |
+| Status | Terbuka (usulan direvisi, diuji lokal expand/migrate) | Terbuka | Terbuka | Terbuka | Terbuka |
+| Tanggal dan pemberi persetujuan | Menunggu persetujuan dosen | — | — | — | — |
+| Catatan atau alternatif | Tahap *contract* (`000005_drop_pengguna_internal_table`) telah dijalankan pada DB lokal `simpus` & `simpus_test` atas persetujuan pemilik proyek (8 tabel InnoDB bersih). Kolom transisi `audit_log.id_pengguna_internal` masih dipertahankan (FK ke `anggota.id_anggota`). | — | — | — | — |
 
 ## Hubungan data yang diusulkan
 
-Diagram hanya menunjukkan bagian yang berubah. Satu akun internal dapat melayani banyak peminjaman. Peminjaman mandiri tetap boleh tanpa petugas.
+Diagram menunjukkan rancangan target terbaru. Satu akun `anggota` dengan `role` `petugas`/`pimpinan` dapat melayani banyak peminjaman, memeriksa pengembalian, dan tercatat pada audit. Peminjaman mandiri melalui QR tetap memakai `petugas_id = NULL`.
 
 ```mermaid
 erDiagram
-    anggota ||--o{ peminjaman : meminjam
-    pengguna_internal o|--o{ peminjaman : melayani
-    pengguna_internal o|--o{ audit_log : bertindak
-    pengguna_internal o|--o{ detail_peminjaman : memeriksa
+    anggota ||--o{ peminjaman : "meminjam (id_anggota)"
+    anggota o|--o{ peminjaman : "melayani (petugas_id)"
+    anggota o|--o{ audit_log : "bertindak (id_anggota)"
+    anggota o|--o{ detail_peminjaman : "memeriksa (petugas_kembali_id)"
     peminjaman ||--|{ detail_peminjaman : berisi
     koleksi ||--o{ eksemplar : memiliki
     koleksi ||--o{ detail_peminjaman : tercatat
@@ -43,42 +50,49 @@ erDiagram
 
 ## Perbedaan terhadap BAB IV halaman 5–7
 
-| Objek | Kondisi dosen | Draf revisi lengkap |
+| Objek | Kondisi dosen | Draf revisi lengkap terbaru |
 | --- | --- | --- |
-| `anggota` | NIM/NIP unik, password_hash, dua jenis anggota | Struktur tetap. Sumber identitas peminjam dari BAAK. |
-| `pengguna_internal` | Tidak ada | R1. NIP unik, akun aktif, sandi tersimpan sebagai hash, satu peran internal. Jika seorang dosen merangkap pimpinan, akses anggota dan internal terpisah. |
+| `anggota` | NIM/NIP unik, `password_hash`, dua jenis anggota (`mahasiswa`, `dosen`) | R1 revisi. Perluas `jenis_anggota` menjadi `ENUM('mahasiswa','dosen','pegawai')` dan tambah `role ENUM('anggota','petugas','pimpinan') NOT NULL DEFAULT 'anggota'`. Menjadi satu-satunya sumber autentikasi (guard `web`). |
+| `pengguna_internal` | Tidak ada | **Dihapus** pada rancangan target maupun DB lokal `simpus` & `simpus_test` melalui migration `2026_12_23_000005_drop_pengguna_internal_table.php` (backup `mysqldump` tersimpan sebelum penghapusan). |
 | `koleksi` | Stok per judul | R4. Tolak NULL, nilai negatif dan stok melebihi total. R2 menjadikan stok ringkasan data eksemplar. |
 | `eksemplar` | Tidak ada | R2. Kode inventaris unik, kondisi fisik dan status sirkulasi. Cetak QR dari kode tanpa menyimpan gambar. |
-| `peminjaman` | Petugas opsional tanpa FK, default denda belum bayar | R1. FK ke akun internal. R4. Tambah status nol. Tetap tulis metode QR secara eksplisit. |
-| `detail_peminjaman` | ID transaksi, buku, kondisi | R2. ID eksemplar dan FK berpasangan. R3. Tanggal aktual, status per buku, pemeriksa bila R1 disetujui. |
+| `peminjaman` | Petugas opsional tanpa FK, default denda belum bayar | R1 revisi. FK `petugas_id` → `anggota(id_anggota)` (tetap nullable untuk QR mandiri). R4. Tambah status nol. Tetap tulis metode QR secara eksplisit. |
+| `detail_peminjaman` | ID transaksi, buku, kondisi | R2. ID eksemplar dan FK berpasangan. R3. Tanggal aktual, status per buku, pemeriksa `petugas_kembali_id` → `anggota(id_anggota)`. |
 | `denda` | Bisa banyak baris per transaksi | R4. Satu tagihan final per transaksi **hanya jika** pembayaran dilakukan sekaligus saat seluruh buku selesai. Jika pembayaran per pengembalian dibutuhkan, tunda UNIQUE dan rancang rincian tagihan bersama dosen. |
 | `waiting_list` | Tiga status, tanggal tanpa jam | R5. Dua status akhir dan dua waktu baru. Prioritas dosen, urut tanggal dan ID sebagai pembeda. |
-| `audit_log` | ID anggota tanpa FK | R1. Referensi kedua sumber pelaku. Aktivitas sistem boleh tanpa pelaku manusia. Simpan satu pelaku per kejadian. |
+| `audit_log` | ID anggota tanpa FK | R1 revisi. FK `id_anggota` → `anggota(id_anggota)`. Kolom transisi `id_pengguna_internal` juga diarahkan ke `anggota(id_anggota)` (constraint `fk_audit_aktor_anggota`) sampai disetujui untuk diganti/disederhanakan. Aktivitas sistem boleh tanpa pelaku manusia. |
 
-### Mengapa perubahan ini terbatas
+### Mengapa perubahan ini terbatas dan bagaimana strategi migrasinya
 
-- **Login.** Excel menyediakan data personel. File tidak mengautentikasi pemegang akun. Jika SSO kampus sudah memberi identitas dan peran terverifikasi, evaluasi ulang R1. FK hanya memeriksa keberadaan akun. Laravel tetap memverifikasi status aktif dan kewenangan petugas.
-- **Hak internal.** Operator awal ditunjuk kampus dan diprovisikan di luar impor umum. Kolom jabatan dari berkas tidak otomatis memberi hak. Pengguna tidak dapat memberi akses internal kepada diri sendiri.
-- **Eksemplar.** FK gabungan mencegah detail untuk judul A menunjuk salinan judul B. Saat meminjam, kunci salinan dan periksa statusnya. Jangan membuat `id_eksemplar` unik sepanjang riwayat peminjaman karena buku yang sama boleh dipinjam lagi setelah kembali.
-- **Stok.** Total fisik menghitung salinan tercatat, termasuk perbaikan dan hilang hingga ada kebijakan penghapusan. Stok siap pinjam hanya menghitung `tersedia`. Kurangi jatah antrean aktif saat menghitung jumlah yang boleh diambil umum. Pisahkan koleksi digital dari hitungan stok fisik.
-- **Tanggal.** R3 memakai satu jatuh tempo per induk. Perpanjangan berlaku bersama sebelum pengembalian pertama. Jika tenggat tiap buku harus berbeda, perlu keputusan tambahan. Hilang tidak sama dengan dikembalikan. Tunda penutupan kehilangan sampai aturan penyelesaian disepakati.
-- **Denda.** Untuk satu tagihan akhir, jumlah hari adalah total hari keterlambatan per buku. Denda berjalan ditampilkan sebagai estimasi, dan tagihan dicatat ketika semua detail selesai. Jangan mengalikan total hari itu dengan jumlah buku lagi.
-- **Kompatibilitas.** Kedua default `DATE DEFAULT CURRENT_DATE` pada PDF ditulis `DATE DEFAULT (CURRENT_DATE)` dalam contoh MySQL 8.4 sesuai [aturan ekspresi default MySQL](https://dev.mysql.com/doc/refman/8.4/en/data-type-defaults.html). Konfirmasikan jika SQL kelas berbeda. Pertahankan nama `rfid_tag_id` dan kegunaan aslinya.
+- **Satu sumber login.** `anggota` menjadi satu-satunya tabel autentikasi (guard `web`, identifier `nim_nip`, sandi `password_hash`). Tidak ada pemilihan role sebelum login dan tidak ada tabel `users` bawaan Laravel.
+- **Hak internal.** Operator awal ditunjuk kampus dan diprovisikan lewat CLI teraudit (`simpus:buat-pengguna-internal`). Kolom `role` pada impor Excel tidak boleh menaikkan hak ke `petugas`/`pimpinan` atau menimpa role lama bila kosong.
+- **Strategi Expand → Migrate → Contract.** Migration `000004` + `000005`:
+  1. Memperluas `anggota.jenis_anggota` (`pegawai`) dan menambah `anggota.role` (`DEFAULT 'anggota'`).
+  2. Memindahkan baris `pengguna_internal` yang bebas konflik `nim_nip`/`email` ke `anggota` (`jenis_anggota='pegawai'`, mempertahankan `id_anggota`, `password_hash`, `status_aktif`, `role`, `created_at`). Berhenti dengan error bila ada konflik identitas.
+  3. Mengisi balik `audit_log.id_anggota = id_pengguna_internal` bila masih kosong.
+  4. Mengarahkan ulang FK `peminjaman.petugas_id`, `detail_peminjaman.petugas_kembali_id`, dan `audit_log.id_pengguna_internal` ke `anggota(id_anggota)`.
+  5. Menghapus tabel `pengguna_internal` melalui migration terpisah `2026_12_23_000005_drop_pengguna_internal_table.php` (setelah memastikan nol FK yang merujuk ke tabel tersebut dan cadangan `mysqldump` tersedia).
+- **Prosedur rollback & pemulihan.**
+  - Sebelum menerapkan migrasi pada database yang berisi data, selalu lakukan `mysqldump` cadangan di luar repo.
+  - `down()` pada `000005` membuat ulang struktur tabel `pengguna_internal` kosong; `down()` pada `000004` dijaga agar menolak rollback bila ada baris `pegawai` baru atau transaksi/antrean yang bergantung pada baris hasil migrasi.
+  - Karena DDL MySQL tidak sepenuhnya transaksional, pemulihan penuh darurat tetap menggunakan file cadangan `mysqldump`.
+- **Eksemplar, Stok, Tanggal, Denda, Kompatibilitas.** Tidak berubah dari usulan sebelumnya: FK gabungan `(id_buku, id_eksemplar)`, `0 <= tersedia <= jumlah_eksemplar`, R3 satu jatuh tempo per induk, denda dihitung per hari keterlambatan per buku, dan `DATE DEFAULT (CURRENT_DATE)` untuk MySQL 8.x.
 
-## Lampiran | Draf lengkap sembilan tabel untuk MySQL 8.4
+## Lampiran | Draf target delapan tabel untuk MySQL 8.4
 
-**Asumsi hanya untuk menilai desain** — R1–R5 diterima, tagihan tunggal, seluruh peminjaman fisik baru memiliki kode inventaris. Gunakan skema resmi kelas sebagai acuan sebelum ada persetujuan. Contoh ini mendeskripsikan database kosong. Tidak ada instruksi untuk menerapkannya ke database aktif. Belum diuji pada server MySQL.
+**Asumsi hanya untuk menilai desain** — R1 (revisi satu tabel `anggota`) dan R2–R5 diterima, tagihan tunggal, seluruh peminjaman fisik baru memiliki kode inventaris. Gunakan skema resmi kelas sebagai acuan sebelum ada persetujuan. Contoh ini mendeskripsikan database kosong. Jangan menjalankan `CREATE TABLE` di bawah pada tabel yang sudah ada.
 
 ```sql
--- 1. Anggota sesuai BAB IV
+-- 1. Anggota (R1 revisi: identitas tunggal & pemisahan jenis_anggota vs role)
 CREATE TABLE anggota (
     id_anggota VARCHAR(20) PRIMARY KEY,
     nim_nip VARCHAR(20) UNIQUE NOT NULL,
     nama_lengkap VARCHAR(100) NOT NULL,
     email VARCHAR(100) UNIQUE,
     no_telepon VARCHAR(15),
-    jenis_anggota ENUM('mahasiswa','dosen') NOT NULL,
+    jenis_anggota ENUM('mahasiswa','dosen','pegawai') NOT NULL,
     jurusan_prodi VARCHAR(50),
+    role ENUM('anggota','petugas','pimpinan') NOT NULL DEFAULT 'anggota',
     status_aktif BOOLEAN DEFAULT TRUE,
     tanggal_daftar DATE DEFAULT (CURRENT_DATE),
     rfid_tag_id VARCHAR(50) UNIQUE,
@@ -86,19 +100,8 @@ CREATE TABLE anggota (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
 
--- 2. R1
-CREATE TABLE pengguna_internal (
-    id_pengguna VARCHAR(20) PRIMARY KEY,
-    nip VARCHAR(20) UNIQUE NOT NULL,
-    nama_lengkap VARCHAR(100) NOT NULL,
-    email VARCHAR(100) UNIQUE NOT NULL,
-    no_telepon VARCHAR(15),
-    role ENUM('petugas','pimpinan') NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    status_aktif BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-) ENGINE=InnoDB;
+-- (Catatan: tabel pengguna_internal tidak dibuat pada rancangan target.
+--  Pada DB transisi yang sudah memilikinya, tabel tetap disimpan sampai persetujuan contract/drop.)
 
 -- 3. R4
 CREATE TABLE koleksi (
@@ -136,7 +139,7 @@ CREATE TABLE eksemplar (
     FOREIGN KEY (id_buku) REFERENCES koleksi(id_buku)
 ) ENGINE=InnoDB;
 
--- 5. R1, R4
+-- 5. R1 revisi, R4
 CREATE TABLE peminjaman (
     id_transaksi VARCHAR(30) PRIMARY KEY,
     id_anggota VARCHAR(20) NOT NULL,
@@ -152,10 +155,10 @@ CREATE TABLE peminjaman (
     petugas_id VARCHAR(20),
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (id_anggota) REFERENCES anggota(id_anggota),
-    FOREIGN KEY (petugas_id) REFERENCES pengguna_internal(id_pengguna)
+    FOREIGN KEY (petugas_id) REFERENCES anggota(id_anggota)
 ) ENGINE=InnoDB;
 
--- 6. R2, R3. Pemeriksa internal bergantung pada R1.
+-- 6. R2, R3. Pemeriksa internal merujuk ke anggota(id_anggota).
 CREATE TABLE detail_peminjaman (
     id_detail INT AUTO_INCREMENT PRIMARY KEY,
     id_transaksi VARCHAR(30) NOT NULL,
@@ -168,7 +171,7 @@ CREATE TABLE detail_peminjaman (
     FOREIGN KEY (id_transaksi) REFERENCES peminjaman(id_transaksi),
     FOREIGN KEY (id_buku) REFERENCES koleksi(id_buku),
     FOREIGN KEY (id_buku, id_eksemplar) REFERENCES eksemplar(id_buku, id_eksemplar),
-    FOREIGN KEY (petugas_kembali_id) REFERENCES pengguna_internal(id_pengguna)
+    FOREIGN KEY (petugas_kembali_id) REFERENCES anggota(id_anggota)
 ) ENGINE=InnoDB;
 
 -- 7. R4. UNIQUE hanya untuk kebijakan satu tagihan final.
@@ -200,7 +203,7 @@ CREATE TABLE waiting_list (
     FOREIGN KEY (id_anggota) REFERENCES anggota(id_anggota)
 ) ENGINE=InnoDB;
 
--- 9. R1
+-- 9. R1 revisi (target: satu kolom id_anggota; pada DB transisi id_pengguna_internal tetap FK ke anggota)
 CREATE TABLE audit_log (
     id_log INT AUTO_INCREMENT PRIMARY KEY,
     id_anggota VARCHAR(20),
@@ -208,9 +211,7 @@ CREATE TABLE audit_log (
     deskripsi TEXT,
     timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
     ip_address VARCHAR(45),
-    id_pengguna_internal VARCHAR(20),
-    FOREIGN KEY (id_anggota) REFERENCES anggota(id_anggota),
-    FOREIGN KEY (id_pengguna_internal) REFERENCES pengguna_internal(id_pengguna)
+    FOREIGN KEY (id_anggota) REFERENCES anggota(id_anggota)
 ) ENGINE=InnoDB;
 ```
 

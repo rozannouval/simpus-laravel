@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Internal;
 
 use App\Http\Controllers\Controller;
-use App\Models\PenggunaInternal;
+use App\Models\Anggota;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -63,8 +63,8 @@ class InternalDashboardController extends Controller
 
     public function index(Request $request): Response
     {
-        $internal = $request->user('internal');
-        abort_unless($internal instanceof PenggunaInternal, 403);
+        $internal = $request->user('web');
+        abort_unless($internal instanceof Anggota && $internal->isAktif() && $internal->isInternal(), 403);
 
         $validated = $request->validate([
             'periode' => ['nullable', 'string', 'in:bulan,triwulan,tahun'],

@@ -14,7 +14,6 @@ use App\Models\DetailPeminjaman;
 use App\Models\Eksemplar;
 use App\Models\Koleksi;
 use App\Models\Peminjaman;
-use App\Models\PenggunaInternal;
 use App\Services\Pindai\LayananPindaiQrService;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
@@ -78,7 +77,7 @@ final class LayananPeminjamanService
      * @return array{token: string, id_transaksi: string, kedaluwarsa_pada: int}
      */
     public function terbitkanTokenManual(
-        PenggunaInternal $petugas,
+        Anggota $petugas,
         Anggota $anggota,
         array $bukuIds,
         ?string $sessionId,
@@ -92,7 +91,7 @@ final class LayananPeminjamanService
             idAnggota: $anggota->id_anggota,
             bukuIds: $bukuIds,
             metodeDeteksi: 'manual',
-            petugasId: $petugas->id_pengguna,
+            petugasId: $petugas->id_anggota,
             sessionId: $sessionId,
             sekarang: $sekarang,
         );
@@ -129,7 +128,7 @@ final class LayananPeminjamanService
      * @param  (callable(string): void)|null  $sebelumAudit
      */
     public function konfirmasiPinjamManual(
-        PenggunaInternal $petugas,
+        Anggota $petugas,
         Anggota $anggota,
         string $token,
         array $bukuIds,
@@ -164,13 +163,13 @@ final class LayananPeminjamanService
         string $token,
         array $bukuIds,
         string $metodeDeteksi,
-        ?PenggunaInternal $petugas,
+        ?Anggota $petugas,
         ?string $sessionId,
         CarbonImmutable $sekarang,
         ?string $ipAddress,
         ?callable $sebelumAudit,
     ): HasilPeminjaman {
-        $petugasId = $petugas?->id_pengguna;
+        $petugasId = $petugas?->id_anggota;
 
         $verified = $this->tokenService->verifikasi(
             token: $token,
@@ -196,21 +195,31 @@ final class LayananPeminjamanService
                 $ipAddress,
                 $sebelumAudit,
             ): HasilPeminjaman {
+                // Lock 1: anggota rows (borrower + optional petugas) in ascending ID order to avoid AB-BA deadlocks
+                $anggotaIdsToLock = [$anggota->id_anggota];
+                if ($petugasId !== null && $petugasId !== $anggota->id_anggota) {
+                    $anggotaIdsToLock[] = $petugasId;
+                }
+                sort($anggotaIdsToLock, SORT_STRING);
+
+                $lockedAnggotaRows = Anggota::query()
+                    ->whereIn('id_anggota', $anggotaIdsToLock)
+                    ->orderBy('id_anggota')
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id_anggota');
+
+                $lockedAnggota = $lockedAnggotaRows->get($anggota->id_anggota);
+                if (! $lockedAnggota instanceof Anggota) {
+                    throw new PeminjamanDitolakException(['Akun anggota tidak ditemukan.']);
+                }
+
                 if ($petugasId !== null) {
-                    $lockedPetugas = PenggunaInternal::query()
-                        ->whereKey($petugasId)
-                        ->lockForUpdate()
-                        ->first();
-                    if (! $lockedPetugas instanceof PenggunaInternal || ! $lockedPetugas->isAktif() || ! $lockedPetugas->isPetugas()) {
+                    $lockedPetugas = $lockedAnggotaRows->get($petugasId);
+                    if (! $lockedPetugas instanceof Anggota || ! $lockedPetugas->isAktif() || ! $lockedPetugas->isPetugas()) {
                         throw new PeminjamanDitolakException(['Akses petugas sudah tidak aktif atau tidak berwenang.']);
                     }
                 }
-
-                // Lock 1: anggota
-                $lockedAnggota = Anggota::query()
-                    ->whereKey($anggota->id_anggota)
-                    ->lockForUpdate()
-                    ->firstOrFail();
 
                 // Idempotency check after anggota lock (no lockForUpdate here: a missing PK lookup
                 // takes an InnoDB supremum gap lock that deadlocks concurrent borrows by different members.

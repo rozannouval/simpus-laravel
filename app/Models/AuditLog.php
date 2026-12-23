@@ -54,10 +54,20 @@ class AuditLog extends Model
     }
 
     /**
-     * @return BelongsTo<PenggunaInternal, $this>
+     * @return BelongsTo<Anggota, $this>
+     */
+    public function aktor(): BelongsTo
+    {
+        return $this->belongsTo(Anggota::class, 'id_pengguna_internal', 'id_anggota');
+    }
+
+    /**
+     * @deprecated Gunakan relasi aktor() untuk mengakses pelaku pada tabel anggota terpadu.
+     *
+     * @return BelongsTo<Anggota, $this>
      */
     public function penggunaInternal(): BelongsTo
     {
-        return $this->belongsTo(PenggunaInternal::class, 'id_pengguna_internal', 'id_pengguna');
+        return $this->belongsTo(Anggota::class, 'id_pengguna_internal', 'id_anggota');
     }
 }

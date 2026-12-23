@@ -6,7 +6,6 @@ use App\Models\DetailPeminjaman;
 use App\Models\Eksemplar;
 use App\Models\Koleksi;
 use App\Models\Peminjaman;
-use App\Models\PenggunaInternal;
 use App\Services\Sirkulasi\LayananPeminjamanService;
 use App\Services\Sirkulasi\PeminjamanDitolakException;
 use App\Services\Sirkulasi\TokenKonfirmasiKedaluwarsaException;
@@ -165,31 +164,34 @@ beforeEach(function () {
         'password_hash' => Hash::make('SandiDsn#2026'),
     ]);
 
-    PenggunaInternal::query()->create([
-        'id_pengguna' => 'T18-PTG-01',
-        'nip' => '1990181',
+    Anggota::query()->create([
+        'id_anggota' => 'T18-PTG-01',
+        'nim_nip' => '1990181',
         'nama_lengkap' => 'Petugas Aktif T18',
         'email' => 't18-ptg@example.invalid',
+        'jenis_anggota' => 'pegawai',
         'role' => 'petugas',
         'password_hash' => Hash::make('SandiPtg#2026'),
         'status_aktif' => true,
     ]);
 
-    PenggunaInternal::query()->create([
-        'id_pengguna' => 'T18-PMP-01',
-        'nip' => '1978181',
+    Anggota::query()->create([
+        'id_anggota' => 'T18-PMP-01',
+        'nim_nip' => '1978181',
         'nama_lengkap' => 'Pimpinan T18',
         'email' => 't18-pmp@example.invalid',
+        'jenis_anggota' => 'pegawai',
         'role' => 'pimpinan',
         'password_hash' => Hash::make('SandiPmp#2026'),
         'status_aktif' => true,
     ]);
 
-    PenggunaInternal::query()->create([
-        'id_pengguna' => 'T18-PTG-OFF',
-        'nip' => '1990182',
+    Anggota::query()->create([
+        'id_anggota' => 'T18-PTG-OFF',
+        'nim_nip' => '1990182',
         'nama_lengkap' => 'Petugas Nonaktif T18',
         'email' => 't18-off@example.invalid',
+        'jenis_anggota' => 'pegawai',
         'role' => 'petugas',
         'password_hash' => Hash::make('SandiPtg#2026'),
         'status_aktif' => false,
@@ -263,9 +265,9 @@ test('U06 QR borrow on March 1 sets due March 8 with two details and manual borr
     $service = app(LayananPeminjamanService::class);
     $mhs = Anggota::query()->findOrFail('T18-MHS-01');
     $dsn = Anggota::query()->findOrFail('T18-DSN-01');
-    $petugas = PenggunaInternal::query()->findOrFail('T18-PTG-01');
-    $pimpinan = PenggunaInternal::query()->findOrFail('T18-PMP-01');
-    $petugasOff = PenggunaInternal::query()->findOrFail('T18-PTG-OFF');
+    $petugas = Anggota::query()->findOrFail('T18-PTG-01');
+    $pimpinan = Anggota::query()->findOrFail('T18-PMP-01');
+    $petugasOff = Anggota::query()->findOrFail('T18-PTG-OFF');
 
     $now = CarbonImmutable::parse('2026-03-01 09:00:00', 'Asia/Jakarta');
     $ids = [$this->bukuA->id_buku, $this->bukuB->id_buku];
@@ -288,7 +290,9 @@ test('U06 QR borrow on March 1 sets due March 8 with two details and manual borr
         ->and(Eksemplar::query()->where('id_buku', $this->bukuB->id_buku)->value('status'))->toBe('dipinjam')
         ->and(AuditLog::query()->where('id_anggota', 'T18-MHS-01')->where('aksi', 'pinjam_qr')->count())->toBe(1);
 
-    // Pimpinan and inactive petugas cannot create manual borrows
+    // Regular anggota, pimpinan, and inactive petugas cannot create manual borrows
+    expect(fn () => $service->terbitkanTokenManual($mhs, $dsn, [$this->bukuC->id_buku], 'sess-a', $now))
+        ->toThrow(PeminjamanDitolakException::class);
     expect(fn () => $service->terbitkanTokenManual($pimpinan, $dsn, [$this->bukuC->id_buku], 'sess-p', $now))
         ->toThrow(PeminjamanDitolakException::class);
     expect(fn () => $service->terbitkanTokenManual($petugasOff, $dsn, [$this->bukuC->id_buku], 'sess-o', $now))
@@ -302,6 +306,10 @@ test('U06 QR borrow on March 1 sets due March 8 with two details and manual borr
         ->and($manualHasil->petugasId)->toBe('T18-PTG-01')
         ->and($manualHasil->tanggalKembaliRencana)->toBe('2026-06-30')
         ->and(AuditLog::query()->where('id_pengguna_internal', 'T18-PTG-01')->where('aksi', 'pinjam_manual')->count())->toBe(1);
+
+    $manualTx = Peminjaman::query()->findOrFail($manualHasil->idTransaksi);
+    expect($manualTx->peminjam?->id_anggota)->toBe('T18-DSN-01')
+        ->and($manualTx->petugas?->id_anggota)->toBe('T18-PTG-01');
 });
 
 test('U07 confirmation re-validates live state and rejects tampered, expired, mismatched, or wrong-session tokens', function () {

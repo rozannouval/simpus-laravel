@@ -7,9 +7,9 @@ use App\Domain\Sirkulasi\AturanJenisKoleksi;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Petugas\StoreKoleksiRequest;
 use App\Http\Requests\Petugas\UpdateKoleksiRequest;
+use App\Models\Anggota;
 use App\Models\AuditLog;
 use App\Models\Koleksi;
-use App\Models\PenggunaInternal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -163,8 +163,8 @@ class KoleksiController extends Controller
 
     public function store(StoreKoleksiRequest $request): RedirectResponse
     {
-        $operator = $request->user('internal');
-        abort_unless($operator instanceof PenggunaInternal, 403);
+        $operator = $request->user('web');
+        abort_unless($operator instanceof Anggota && $operator->isAktif() && $operator->isPetugas(), 403);
 
         $validated = $request->validated();
         $coverPath = null;
@@ -197,7 +197,8 @@ class KoleksiController extends Controller
                 ]);
 
                 AuditLog::query()->create([
-                    'id_pengguna_internal' => $operator->id_pengguna,
+                    'id_anggota' => $operator->id_anggota,
+                    'id_pengguna_internal' => $operator->id_anggota,
                     'aksi' => 'tambah_koleksi',
                     'deskripsi' => 'Menambahkan koleksi #'.$created->id_buku.': '.$created->judul,
                     'timestamp' => Carbon::now('Asia/Jakarta'),
@@ -271,8 +272,8 @@ class KoleksiController extends Controller
 
     public function update(UpdateKoleksiRequest $request, Koleksi $koleksi): RedirectResponse
     {
-        $operator = $request->user('internal');
-        abort_unless($operator instanceof PenggunaInternal, 403);
+        $operator = $request->user('web');
+        abort_unless($operator instanceof Anggota && $operator->isAktif() && $operator->isPetugas(), 403);
 
         $validated = $request->validated();
         $hapusSampul = (bool) ($validated['hapus_sampul'] ?? false);
@@ -370,7 +371,8 @@ class KoleksiController extends Controller
                 $locked->save();
 
                 AuditLog::query()->create([
-                    'id_pengguna_internal' => $operator->id_pengguna,
+                    'id_anggota' => $operator->id_anggota,
+                    'id_pengguna_internal' => $operator->id_anggota,
                     'aksi' => 'perbarui_koleksi',
                     'deskripsi' => 'Memperbarui koleksi #'.$locked->id_buku.' ('.implode(', ', $changedFields).')',
                     'timestamp' => Carbon::now('Asia/Jakarta'),
@@ -400,8 +402,8 @@ class KoleksiController extends Controller
 
     public function destroy(Request $request, Koleksi $koleksi): RedirectResponse
     {
-        $operator = $request->user('internal');
-        abort_unless($operator instanceof PenggunaInternal, 403);
+        $operator = $request->user('web');
+        abort_unless($operator instanceof Anggota && $operator->isAktif() && $operator->isPetugas(), 403);
 
         $coverToDelete = null;
 
@@ -437,7 +439,8 @@ class KoleksiController extends Controller
             $locked->delete();
 
             AuditLog::query()->create([
-                'id_pengguna_internal' => $operator->id_pengguna,
+                'id_anggota' => $operator->id_anggota,
+                'id_pengguna_internal' => $operator->id_anggota,
                 'aksi' => 'hapus_koleksi',
                 'deskripsi' => 'Menghapus koleksi #'.$idBuku.': '.$judul,
                 'timestamp' => Carbon::now('Asia/Jakarta'),

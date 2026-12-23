@@ -7,7 +7,6 @@ use App\Domain\Impor\ImporAnggotaParser;
 use App\Domain\Impor\KlasifikasiPratinjauAnggota;
 use App\Http\Controllers\Controller;
 use App\Models\Anggota;
-use App\Models\PenggunaInternal;
 use App\Services\Impor\KonfirmasiDuplikatException;
 use App\Services\Impor\PratinjauUsangException;
 use App\Services\Impor\SinkronisasiAnggotaService;
@@ -184,12 +183,12 @@ class ImporAnggotaController extends Controller
             return to_route('petugas.impor-anggota.index');
         }
 
-        $internal = $request->user('internal');
+        $operator = $request->user('web');
 
         try {
             $hasil = $sinkronisasi->konfirmasi(
                 previewState: $state,
-                operatorInternalId: $internal instanceof PenggunaInternal ? $internal->id_pengguna : null,
+                operatorInternalId: $operator instanceof Anggota ? $operator->id_anggota : null,
                 ipAddress: $request->ip(),
             );
         } catch (PratinjauUsangException|KonfirmasiDuplikatException $e) {
@@ -259,11 +258,7 @@ class ImporAnggotaController extends Controller
 
     private function operatorId(Request $request): string
     {
-        $user = $request->user('internal') ?? $request->user();
-
-        if ($user instanceof PenggunaInternal) {
-            return $user->id_pengguna;
-        }
+        $user = $request->user('web');
 
         return $user instanceof Anggota ? $user->id_anggota : '';
     }

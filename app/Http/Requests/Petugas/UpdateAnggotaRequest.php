@@ -3,7 +3,6 @@
 namespace App\Http\Requests\Petugas;
 
 use App\Models\Anggota;
-use App\Models\PenggunaInternal;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
@@ -13,10 +12,10 @@ class UpdateAnggotaRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        $actor = $this->user('internal');
+        $actor = $this->user('web');
         $anggota = $this->route('anggota');
 
-        if (! $actor instanceof PenggunaInternal || ! $anggota instanceof Anggota) {
+        if (! $actor instanceof Anggota || ! $anggota instanceof Anggota) {
             return false;
         }
 

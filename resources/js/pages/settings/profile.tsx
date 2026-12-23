@@ -8,13 +8,25 @@ type Props = {
 };
 
 export default function Profile({ profil }: Props) {
-    const jenisLabel = profil.jenis_anggota === 'dosen' ? 'Dosen' : 'Mahasiswa';
+    const jenisLabel =
+        profil.jenis_anggota === 'dosen'
+            ? 'Dosen'
+            : profil.jenis_anggota === 'pegawai'
+              ? 'Pegawai'
+              : 'Mahasiswa';
+    const roleLabel =
+        profil.role === 'pimpinan'
+            ? 'Pimpinan'
+            : profil.role === 'petugas'
+              ? 'Petugas'
+              : 'Anggota';
 
     const items = [
         { label: 'ID Anggota', value: profil.id_anggota, mono: true },
         { label: 'NIM / NIP', value: profil.nim_nip, mono: true },
         { label: 'Nama lengkap', value: profil.nama_lengkap, mono: false },
         { label: 'Jenis akun', value: jenisLabel, mono: false },
+        { label: 'Hak akses (role)', value: roleLabel, mono: false },
         {
             label: 'Program studi / unit',
             value: profil.jurusan_prodi ?? '—',

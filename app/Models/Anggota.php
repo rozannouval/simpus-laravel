@@ -14,6 +14,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $no_telepon
  * @property string $jenis_anggota
  * @property string|null $jurusan_prodi
+ * @property string $role
  * @property bool $status_aktif
  * @property Carbon|null $tanggal_daftar
  * @property string|null $rfid_tag_id
@@ -35,6 +36,16 @@ class Anggota extends Authenticatable
     /**
      * @var list<string>
      */
+    public const JENIS_ANGGOTA = ['mahasiswa', 'dosen', 'pegawai'];
+
+    /**
+     * @var list<string>
+     */
+    public const ROLES = ['anggota', 'petugas', 'pimpinan'];
+
+    /**
+     * @var list<string>
+     */
     protected $fillable = [
         'id_anggota',
         'nim_nip',
@@ -43,6 +54,7 @@ class Anggota extends Authenticatable
         'no_telepon',
         'jenis_anggota',
         'jurusan_prodi',
+        'role',
         'status_aktif',
         'tanggal_daftar',
         'rfid_tag_id',
@@ -54,6 +66,13 @@ class Anggota extends Authenticatable
      */
     protected $hidden = [
         'password_hash',
+    ];
+
+    /**
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'role' => 'anggota',
     ];
 
     /**
@@ -99,12 +118,61 @@ class Anggota extends Authenticatable
         return $this->jenis_anggota === 'dosen';
     }
 
+    public function isPegawai(): bool
+    {
+        return $this->jenis_anggota === 'pegawai';
+    }
+
+    public function isAnggotaBiasa(): bool
+    {
+        return ($this->role ?: 'anggota') === 'anggota';
+    }
+
+    public function isPetugas(): bool
+    {
+        return $this->role === 'petugas';
+    }
+
+    public function isPimpinan(): bool
+    {
+        return $this->role === 'pimpinan';
+    }
+
+    public function isInternal(): bool
+    {
+        return $this->isPetugas() || $this->isPimpinan();
+    }
+
+    /**
+     * Pegawai tidak memperoleh hak peminjaman otomatis sebelum kebijakan ditetapkan.
+     */
+    public function bolehMeminjam(): bool
+    {
+        return $this->isAktif() && in_array($this->jenis_anggota, ['mahasiswa', 'dosen'], true);
+    }
+
     /**
      * @return HasMany<Peminjaman, $this>
      */
     public function peminjaman(): HasMany
     {
         return $this->hasMany(Peminjaman::class, 'id_anggota', 'id_anggota');
+    }
+
+    /**
+     * @return HasMany<Peminjaman, $this>
+     */
+    public function transaksiDilayani(): HasMany
+    {
+        return $this->hasMany(Peminjaman::class, 'petugas_id', 'id_anggota');
+    }
+
+    /**
+     * @return HasMany<DetailPeminjaman, $this>
+     */
+    public function detailDiperiksa(): HasMany
+    {
+        return $this->hasMany(DetailPeminjaman::class, 'petugas_kembali_id', 'id_anggota');
     }
 
     /**

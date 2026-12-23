@@ -18,6 +18,7 @@ final class NormalisasiAnggota
      *         no_telepon: string,
      *         jenis_anggota: string,
      *         jurusan_prodi: string,
+     *         role: string|null,
      *         status_aktif: bool|null
      *     }
      * }|array{
@@ -38,8 +39,9 @@ final class NormalisasiAnggota
         $namaRaw = trim($rawRow['nama_lengkap'] ?? '');
         $emailRaw = trim($rawRow['email'] ?? '');
         $teleponRaw = trim($rawRow['no_telepon'] ?? '');
-        $statusRaw = trim($rawRow['status'] ?? '');
+        $statusRaw = trim($rawRow['jenis_anggota'] ?? $rawRow['status'] ?? '');
         $prodiRaw = trim($rawRow['jurusan_prodi'] ?? '');
+        $roleRaw = trim($rawRow['role'] ?? '');
         $statusAktifRaw = trim($rawRow['status_aktif'] ?? '');
 
         if ($mengandungFormulaXml) {
@@ -92,24 +94,42 @@ final class NormalisasiAnggota
             $alasan[] = 'no_telepon harus diawali 0 atau + dan hanya berisi angka.';
         }
 
-        // status -> jenis_anggota
+        // jenis_anggota (atau alias lama: status)
         $statusLower = strtolower($statusRaw);
         $jenisAnggota = match ($statusLower) {
             'mahasiswa' => 'mahasiswa',
             'dosen' => 'dosen',
+            'pegawai' => 'pegawai',
             default => '',
         };
         if ($jenisAnggota === '') {
-            $alasan[] = "status harus 'Mahasiswa' atau 'Dosen'.";
+            $alasan[] = "jenis_anggota harus 'mahasiswa', 'dosen', atau 'pegawai'.";
         }
 
-        // jurusan_prodi
-        if ($prodiRaw === '') {
-            $alasan[] = 'jurusan_prodi wajib diisi.';
-        } elseif (KontrakImporAnggota::mengandungFormulaBerbahaya($prodiRaw)) {
+        // jurusan_prodi (wajib untuk mahasiswa/dosen, opsional untuk pegawai)
+        if ($prodiRaw === '' && $jenisAnggota !== 'pegawai') {
+            $alasan[] = 'jurusan_prodi wajib diisi untuk mahasiswa dan dosen.';
+        } elseif ($prodiRaw !== '' && KontrakImporAnggota::mengandungFormulaBerbahaya($prodiRaw)) {
             $alasan[] = 'jurusan_prodi mengandung formula berbahaya.';
         } elseif (mb_strlen($prodiRaw) > 50) {
             $alasan[] = 'jurusan_prodi maksimal 50 karakter.';
+        }
+
+        // role (opsional): kosong dipertahankan/default 'anggota'; pemberian petugas/pimpinan lewat impor DITOLAK
+        $role = null;
+        if ($roleRaw !== '') {
+            if (KontrakImporAnggota::mengandungFormulaBerbahaya($roleRaw)) {
+                $alasan[] = 'role mengandung formula berbahaya.';
+            } else {
+                $roleLower = strtolower($roleRaw);
+                if ($roleLower === 'anggota') {
+                    $role = 'anggota';
+                } elseif (in_array($roleLower, ['petugas', 'pimpinan'], true)) {
+                    $alasan[] = "Pemberian role '{$roleLower}' tidak diizinkan melalui impor anggota BAAK; gunakan alur penetapan kewenangan internal.";
+                } else {
+                    $alasan[] = "role '{$roleRaw}' tidak valid. Kosongkan kolom role atau isi 'anggota'.";
+                }
+            }
         }
 
         // status_aktif (opsional)
@@ -147,6 +167,7 @@ final class NormalisasiAnggota
                 'no_telepon' => $teleponNorm,
                 'jenis_anggota' => $jenisAnggota,
                 'jurusan_prodi' => $prodiRaw,
+                'role' => $role,
                 'status_aktif' => $statusAktif,
             ],
         ];

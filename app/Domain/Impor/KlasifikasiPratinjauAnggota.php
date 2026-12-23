@@ -14,6 +14,7 @@ final class KlasifikasiPratinjauAnggota
      *     no_telepon: string|null,
      *     jenis_anggota: string,
      *     jurusan_prodi: string|null,
+     *     role?: string,
      *     status_aktif: bool
      * }>  $existingMembers
      * @return array{
@@ -44,6 +45,7 @@ final class KlasifikasiPratinjauAnggota
         foreach ($hasil->barisValid as $row) {
             $nim = $row['nim_nip'];
             $email = $row['email'];
+            $rowRole = $row['role'] ?? null;
 
             if (isset($emailOwner[$email]) && $emailOwner[$email] !== $nim) {
                 $bermasalah[] = [
@@ -66,6 +68,7 @@ final class KlasifikasiPratinjauAnggota
                     'no_telepon' => $row['no_telepon'],
                     'jenis_anggota' => $row['jenis_anggota'],
                     'jurusan_prodi' => $row['jurusan_prodi'],
+                    'role' => 'anggota',
                     'status_aktif' => $row['status_aktif'] ?? true,
                     'perubahan' => [],
                 ];
@@ -74,6 +77,19 @@ final class KlasifikasiPratinjauAnggota
             }
 
             $existing = $byNim[$nim];
+            $existingRole = $existing['role'] ?? 'anggota';
+
+            if ($rowRole !== null && $rowRole !== $existingRole) {
+                $bermasalah[] = [
+                    'row_number' => $row['row_number'],
+                    'nim_nip_mentah' => $nim,
+                    'email_mentah' => $email,
+                    'alasan' => ["Perubahan role dari '{$existingRole}' menjadi '{$rowRole}' tidak diizinkan melalui impor anggota BAAK."],
+                ];
+
+                continue;
+            }
+
             $perubahan = [];
 
             foreach (['nama_lengkap', 'email', 'no_telepon', 'jenis_anggota', 'jurusan_prodi'] as $field) {
@@ -106,6 +122,7 @@ final class KlasifikasiPratinjauAnggota
                     'no_telepon' => $row['no_telepon'],
                     'jenis_anggota' => $row['jenis_anggota'],
                     'jurusan_prodi' => $row['jurusan_prodi'],
+                    'role' => $existingRole,
                     'status_aktif' => $row['status_aktif'] ?? $existing['status_aktif'],
                     'perubahan' => $perubahan,
                 ];
@@ -119,6 +136,7 @@ final class KlasifikasiPratinjauAnggota
                     'no_telepon' => $row['no_telepon'],
                     'jenis_anggota' => $row['jenis_anggota'],
                     'jurusan_prodi' => $row['jurusan_prodi'],
+                    'role' => $existingRole,
                     'status_aktif' => $existing['status_aktif'],
                     'perubahan' => [],
                 ];

@@ -5,7 +5,6 @@ namespace Database\Seeders;
 use App\Models\Anggota;
 use App\Models\Eksemplar;
 use App\Models\Koleksi;
-use App\Models\PenggunaInternal;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -36,7 +35,6 @@ class LocalDemoSeeder extends Seeder
         }
 
         $this->seedAnggota();
-        $this->seedPenggunaInternal();
         $this->seedKoleksiDanEksemplar();
     }
 
@@ -51,6 +49,7 @@ class LocalDemoSeeder extends Seeder
                 'no_telepon' => '081200000101',
                 'jenis_anggota' => 'mahasiswa',
                 'jurusan_prodi' => 'Sistem Informasi',
+                'role' => 'anggota',
                 'status_aktif' => true,
                 'password_hash' => Hash::make('DemoMhs#2026'),
             ],
@@ -62,6 +61,7 @@ class LocalDemoSeeder extends Seeder
                 'no_telepon' => '081200000102',
                 'jenis_anggota' => 'mahasiswa',
                 'jurusan_prodi' => 'Teknik Informatika',
+                'role' => 'anggota',
                 'status_aktif' => false,
                 'password_hash' => Hash::make('DemoMhs#2026'),
             ],
@@ -73,38 +73,30 @@ class LocalDemoSeeder extends Seeder
                 'no_telepon' => '081200000103',
                 'jenis_anggota' => 'dosen',
                 'jurusan_prodi' => 'Teknik Informatika',
+                'role' => 'anggota',
                 'status_aktif' => true,
                 'password_hash' => Hash::make('DemoDsn#2026'),
             ],
-        ];
-
-        foreach ($rows as $row) {
-            Anggota::query()->updateOrCreate(
-                ['id_anggota' => $row['id_anggota']],
-                $row,
-            );
-        }
-    }
-
-    private function seedPenggunaInternal(): void
-    {
-        $rows = [
             [
-                'id_pengguna' => 'PTG-DEMO-01',
-                'nip' => '1990001',
+                'id_anggota' => 'PTG-DEMO-01',
+                'nim_nip' => '1990001',
                 'nama_lengkap' => 'Sinta Petugas (Demo)',
                 'email' => 'petugas.demo@example.invalid',
                 'no_telepon' => '081200000201',
+                'jenis_anggota' => 'pegawai',
+                'jurusan_prodi' => null,
                 'role' => 'petugas',
                 'status_aktif' => true,
                 'password_hash' => Hash::make('DemoPtg#2026'),
             ],
             [
-                'id_pengguna' => 'PMP-DEMO-01',
-                'nip' => '1978001',
+                'id_anggota' => 'PMP-DEMO-01',
+                'nim_nip' => '1978001',
                 'nama_lengkap' => 'Dr. Hendra Pimpinan (Demo)',
                 'email' => 'pimpinan.demo@example.invalid',
                 'no_telepon' => '081200000202',
+                'jenis_anggota' => 'pegawai',
+                'jurusan_prodi' => null,
                 'role' => 'pimpinan',
                 'status_aktif' => true,
                 'password_hash' => Hash::make('DemoPmp#2026'),
@@ -112,8 +104,8 @@ class LocalDemoSeeder extends Seeder
         ];
 
         foreach ($rows as $row) {
-            PenggunaInternal::query()->updateOrCreate(
-                ['id_pengguna' => $row['id_pengguna']],
+            Anggota::query()->updateOrCreate(
+                ['id_anggota' => $row['id_anggota']],
                 $row,
             );
         }

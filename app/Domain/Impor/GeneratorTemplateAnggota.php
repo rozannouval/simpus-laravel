@@ -13,8 +13,9 @@ final class GeneratorTemplateAnggota
      * @var list<list<string>>
      */
     private const CONTOH_BARIS = [
-        ['001234', 'Ayu Laras', 'ayu@example.invalid', '081200000001', 'Mahasiswa', 'Sistem Informasi'],
-        ['008765', 'Arif Raka', 'arif@example.invalid', '081200000002', 'Dosen', 'Teknik Informatika'],
+        ['001234', 'Ayu Laras', 'ayu@example.invalid', '081200000001', 'mahasiswa', 'Sistem Informasi', 'anggota', 'aktif'],
+        ['008765', 'Arif Raka', 'arif@example.invalid', '081200000002', 'dosen', 'Teknik Informatika', '', 'aktif'],
+        ['009100', 'Bima Staf', 'bima@example.invalid', '081200000003', 'pegawai', '', '', 'aktif'],
     ];
 
     /**
@@ -27,7 +28,7 @@ final class GeneratorTemplateAnggota
             throw new RuntimeException('Gagal membuat stream template CSV.');
         }
 
-        fputcsv($stream, KontrakImporAnggota::HEADER_WAJIB, ',', '"', '');
+        fputcsv($stream, KontrakImporAnggota::HEADER_TEMPLATE, ',', '"', '');
 
         foreach ($rows ?? self::CONTOH_BARIS as $row) {
             fputcsv($stream, $row, ',', '"', '');
@@ -58,7 +59,7 @@ final class GeneratorTemplateAnggota
             throw new RuntimeException('Gagal menginisialisasi arsip XLSX.');
         }
 
-        $allRows = [$headers ?? KontrakImporAnggota::HEADER_WAJIB, ...($rows ?? self::CONTOH_BARIS)];
+        $allRows = [$headers ?? KontrakImporAnggota::HEADER_TEMPLATE, ...($rows ?? self::CONTOH_BARIS)];
 
         $zip->addFromString('[Content_Types].xml', $this->contentTypesXml());
         $zip->addFromString('_rels/.rels', $this->relsXml());

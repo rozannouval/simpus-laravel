@@ -15,6 +15,7 @@ final readonly class HasilParseImpor
      *     no_telepon: string,
      *     jenis_anggota: string,
      *     jurusan_prodi: string,
+     *     role?: string|null,
      *     status_aktif: bool|null
      * }>  $barisValid
      * @param  list<array{

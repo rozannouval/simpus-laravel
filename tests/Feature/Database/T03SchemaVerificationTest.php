@@ -11,7 +11,7 @@ beforeEach(function () {
     $this->activateIsolatedMysqlTestDatabase();
 });
 
-test('simpus_test has exact nine InnoDB Jalur B tables and zero starter tables', function () {
+test('simpus_test has exact eight InnoDB unified tables and zero starter or legacy tables', function () {
     $rows = DB::select(
         'SELECT TABLE_NAME, ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME',
         ['simpus_test'],
@@ -29,15 +29,14 @@ test('simpus_test has exact nine InnoDB Jalur B tables and zero starter tables',
         'koleksi',
         'migrations',
         'peminjaman',
-        'pengguna_internal',
         'waiting_list',
     ];
 
     expect($tables)->toBe($expected)
         ->and($engines)->toBe(['InnoDB']);
 
-    foreach (['users', 'passkeys', 'cache', 'jobs', 'sessions', 'password_reset_tokens'] as $starter) {
-        expect($tables)->not->toContain($starter);
+    foreach (['pengguna_internal', 'users', 'passkeys', 'cache', 'jobs', 'sessions', 'password_reset_tokens'] as $disallowed) {
+        expect($tables)->not->toContain($disallowed);
     }
 });
 
@@ -48,7 +47,7 @@ test('schema defaults, CHECK constraints, composite FK, and rollback work on MyS
     $bukuIds = [];
 
     try {
-        // Default values
+        // Default values on unified anggota
         DB::table('anggota')->insert([
             'id_anggota' => $anggotaId,
             'nim_nip' => 'T030001',
@@ -59,25 +58,50 @@ test('schema defaults, CHECK constraints, composite FK, and rollback work on MyS
         $anggota = DB::table('anggota')->where('id_anggota', $anggotaId)->first();
         expect($anggota)->not->toBeNull()
             ->and((int) $anggota->status_aktif)->toBe(1)
+            ->and($anggota->role)->toBe('anggota')
             ->and($anggota->tanggal_daftar)->toBe(date('Y-m-d'));
 
-        DB::table('pengguna_internal')->insert([
-            'id_pengguna' => $stafId,
-            'nip' => 'T03STF1',
+        // Pegawai + petugas stored in unified anggota table
+        DB::table('anggota')->insert([
+            'id_anggota' => $stafId,
+            'nim_nip' => 'T03STF1',
             'nama_lengkap' => 'Staf T03',
             'email' => 'staf-t03@example.invalid',
+            'jenis_anggota' => 'pegawai',
             'role' => 'petugas',
+            'status_aktif' => false,
             'password_hash' => 'hash-uji-t03',
         ]);
-        $staf = DB::table('pengguna_internal')->where('id_pengguna', $stafId)->first();
-        expect((int) $staf->status_aktif)->toBe(0);
+        $staf = DB::table('anggota')->where('id_anggota', $stafId)->first();
+        expect($staf->jenis_anggota)->toBe('pegawai')
+            ->and($staf->role)->toBe('petugas')
+            ->and((int) $staf->status_aktif)->toBe(0);
+
+        // Verify re-pointed FKs reference anggota(id_anggota)
+        $repointedFks = DB::select(
+            "SELECT TABLE_NAME, COLUMN_NAME, REFERENCED_TABLE_NAME, REFERENCED_COLUMN_NAME
+             FROM information_schema.KEY_COLUMN_USAGE
+             WHERE TABLE_SCHEMA = 'simpus_test'
+               AND (
+                   (TABLE_NAME = 'peminjaman' AND COLUMN_NAME = 'petugas_id')
+                   OR (TABLE_NAME = 'detail_peminjaman' AND COLUMN_NAME = 'petugas_kembali_id')
+                   OR (TABLE_NAME = 'audit_log' AND COLUMN_NAME = 'id_pengguna_internal')
+               )
+               AND REFERENCED_TABLE_NAME IS NOT NULL"
+        );
+        expect($repointedFks)->toHaveCount(3);
+        foreach ($repointedFks as $fk) {
+            expect($fk->REFERENCED_TABLE_NAME)->toBe('anggota')
+                ->and($fk->REFERENCED_COLUMN_NAME)->toBe('id_anggota');
+        }
 
         DB::table('peminjaman')->insert([
             'id_transaksi' => $txId,
             'id_anggota' => $anggotaId,
+            'petugas_id' => $stafId,
             'tanggal_pinjam' => '2026-03-01',
             'tanggal_kembali_rencana' => '2026-03-08',
-            'metode_deteksi' => 'qr_code',
+            'metode_deteksi' => 'manual',
         ]);
         $tx = DB::table('peminjaman')->where('id_transaksi', $txId)->first();
         expect($tx->status_denda)->toBe('tidak_ada_denda');

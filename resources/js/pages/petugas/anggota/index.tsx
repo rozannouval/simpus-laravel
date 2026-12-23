@@ -72,6 +72,9 @@ function buildQueryParams(
     if (filters.jenis !== '') {
         query.jenis = filters.jenis;
     }
+    if (filters.role !== '') {
+        query.role = filters.role;
+    }
     if (filters.status !== '') {
         query.status = filters.status;
     }
@@ -92,6 +95,7 @@ export default function AnggotaIndex({
     const [filterOpen, setFilterOpen] = useState(false);
     const [draftProdi, setDraftProdi] = useState(filters.prodi);
     const [draftJenis, setDraftJenis] = useState(filters.jenis);
+    const [draftRole, setDraftRole] = useState(filters.role);
     const [draftStatus, setDraftStatus] = useState(filters.status);
     const debounceRef = useRef<number | null>(null);
 
@@ -113,13 +117,21 @@ export default function AnggotaIndex({
         if (filterOpen) {
             setDraftProdi(filters.prodi);
             setDraftJenis(filters.jenis);
+            setDraftRole(filters.role);
             setDraftStatus(filters.status);
         }
-    }, [filterOpen, filters.jenis, filters.prodi, filters.status]);
+    }, [
+        filterOpen,
+        filters.jenis,
+        filters.prodi,
+        filters.role,
+        filters.status,
+    ]);
 
     const activeFilterCount =
         (filters.prodi !== '' ? 1 : 0) +
         (filters.jenis !== '' ? 1 : 0) +
+        (filters.role !== '' ? 1 : 0) +
         (filters.status !== '' ? 1 : 0);
 
     const hasAnyFilter = activeFilterCount > 0 || filters.q !== '';
@@ -129,6 +141,7 @@ export default function AnggotaIndex({
             q: next.q ?? filters.q,
             prodi: next.prodi ?? filters.prodi,
             jenis: next.jenis ?? filters.jenis,
+            role: next.role ?? filters.role,
             status: next.status ?? filters.status,
         };
 
@@ -174,6 +187,7 @@ export default function AnggotaIndex({
         visitWithFilters({
             prodi: draftProdi,
             jenis: draftJenis,
+            role: draftRole,
             status: draftStatus,
         });
     };
@@ -185,6 +199,7 @@ export default function AnggotaIndex({
         setSearchText('');
         setDraftProdi('');
         setDraftJenis('');
+        setDraftRole('');
         setDraftStatus('');
         setFilterOpen(false);
         router.get(
@@ -412,7 +427,31 @@ export default function AnggotaIndex({
                                             Jenis:{' '}
                                             {filters.jenis === 'dosen'
                                                 ? 'Dosen'
-                                                : 'Mahasiswa'}
+                                                : filters.jenis === 'pegawai'
+                                                  ? 'Pegawai'
+                                                  : 'Mahasiswa'}
+                                        </span>
+                                        <X
+                                            className="size-3"
+                                            aria-hidden="true"
+                                        />
+                                    </button>
+                                )}
+                                {filters.role !== '' && (
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            visitWithFilters({ role: '' })
+                                        }
+                                        className="inline-flex h-7 items-center gap-1 rounded-full bg-secondary px-3 font-medium text-secondary-foreground hover:bg-accent"
+                                    >
+                                        <span>
+                                            Role:{' '}
+                                            {filters.role === 'pimpinan'
+                                                ? 'Pimpinan'
+                                                : filters.role === 'petugas'
+                                                  ? 'Petugas'
+                                                  : 'Anggota'}
                                         </span>
                                         <X
                                             className="size-3"
@@ -539,6 +578,12 @@ export default function AnggotaIndex({
                                                 scope="col"
                                                 className="py-2.5 pr-4"
                                             >
+                                                Role
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                className="py-2.5 pr-4"
+                                            >
                                                 Status
                                             </th>
                                             <th
@@ -567,7 +612,16 @@ export default function AnggotaIndex({
                                             const jenisLabel =
                                                 row.jenis_anggota === 'dosen'
                                                     ? 'Dosen'
-                                                    : 'Mahasiswa';
+                                                    : row.jenis_anggota ===
+                                                        'pegawai'
+                                                      ? 'Pegawai'
+                                                      : 'Mahasiswa';
+                                            const roleLabel =
+                                                row.role === 'pimpinan'
+                                                    ? 'Pimpinan'
+                                                    : row.role === 'petugas'
+                                                      ? 'Petugas'
+                                                      : 'Anggota';
 
                                             return (
                                                 <tr
@@ -606,6 +660,20 @@ export default function AnggotaIndex({
                                                     <td className="py-3.5 pr-4 text-foreground">
                                                         {row.jurusan_prodi ??
                                                             '—'}
+                                                    </td>
+                                                    <td className="py-3.5 pr-4 whitespace-nowrap">
+                                                        <InternalStatusPill
+                                                            tone={
+                                                                row.role ===
+                                                                'pimpinan'
+                                                                    ? 'yellow'
+                                                                    : row.role ===
+                                                                        'petugas'
+                                                                      ? 'neutral'
+                                                                      : 'mint'
+                                                            }
+                                                            label={roleLabel}
+                                                        />
                                                     </td>
                                                     <td className="py-3.5 pr-4 whitespace-nowrap">
                                                         <InternalStatusPill
@@ -666,7 +734,15 @@ export default function AnggotaIndex({
                                     const jenisLabel =
                                         row.jenis_anggota === 'dosen'
                                             ? 'Dosen'
-                                            : 'Mahasiswa';
+                                            : row.jenis_anggota === 'pegawai'
+                                              ? 'Pegawai'
+                                              : 'Mahasiswa';
+                                    const roleLabel =
+                                        row.role === 'pimpinan'
+                                            ? 'Pimpinan'
+                                            : row.role === 'petugas'
+                                              ? 'Petugas'
+                                              : 'Anggota';
 
                                     return (
                                         <li
@@ -688,6 +764,7 @@ export default function AnggotaIndex({
                                                     </span>
                                                     <span className="mt-0.5 truncate text-[12px] text-muted-foreground tabular-nums">
                                                         {jenisLabel} ·{' '}
+                                                        {roleLabel} ·{' '}
                                                         {row.nim_nip}
                                                     </span>
                                                 </div>
@@ -823,6 +900,44 @@ export default function AnggotaIndex({
                                         </SelectItem>
                                         <SelectItem value="dosen">
                                             Dosen
+                                        </SelectItem>
+                                        <SelectItem value="pegawai">
+                                            Pegawai
+                                        </SelectItem>
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div className="flex flex-col gap-2">
+                            <Label htmlFor="filter-role">
+                                Hak akses (role)
+                            </Label>
+                            <Select
+                                value={draftRole || 'all'}
+                                onValueChange={(value) =>
+                                    setDraftRole(value === 'all' ? '' : value)
+                                }
+                            >
+                                <SelectTrigger
+                                    id="filter-role"
+                                    className="h-11 rounded-[14px] bg-background"
+                                >
+                                    <SelectValue placeholder="Semua role" />
+                                </SelectTrigger>
+                                <SelectContent className="internal-shell rounded-[14px]">
+                                    <SelectGroup>
+                                        <SelectItem value="all">
+                                            Semua role
+                                        </SelectItem>
+                                        <SelectItem value="anggota">
+                                            Anggota
+                                        </SelectItem>
+                                        <SelectItem value="petugas">
+                                            Petugas
+                                        </SelectItem>
+                                        <SelectItem value="pimpinan">
+                                            Pimpinan
                                         </SelectItem>
                                     </SelectGroup>
                                 </SelectContent>

@@ -152,7 +152,9 @@ export default function PinjamanShow({ bukti }: Props) {
                                 {bukti.anggota.nim_nip} (
                                 {bukti.anggota.jenis_anggota === 'dosen'
                                     ? 'Dosen'
-                                    : 'Mahasiswa'}
+                                    : bukti.anggota.jenis_anggota === 'pegawai'
+                                      ? 'Pegawai'
+                                      : 'Mahasiswa'}
                                 )
                             </dd>
                         </div>

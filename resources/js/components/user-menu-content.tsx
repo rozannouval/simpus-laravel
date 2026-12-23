@@ -1,5 +1,7 @@
 import { Link, router } from '@inertiajs/react';
 import {
+    BookOpen,
+    LayoutDashboard,
     LogOut,
     Monitor,
     Moon,
@@ -18,19 +20,25 @@ import { type Appearance, useAppearance } from '@/hooks/use-appearance';
 import { useInitials } from '@/hooks/use-initials';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
 import { cn } from '@/lib/utils';
-import { logout } from '@/routes';
-import { logout as internalLogout } from '@/routes/internal';
+import { dashboard, logout } from '@/routes';
+import { dashboard as internalDashboard } from '@/routes/internal';
 import { edit as editProfile } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
-import type { InternalUser, User } from '@/types';
+import type { JenisAnggota, User } from '@/types';
 
 type Props = {
     user: User;
 };
 
-type InternalProps = {
-    internal: InternalUser;
-};
+function labelJenisAnggota(jenis: JenisAnggota): string {
+    if (jenis === 'dosen') {
+        return 'Dosen';
+    }
+    if (jenis === 'pegawai') {
+        return 'Pegawai';
+    }
+    return 'Mahasiswa';
+}
 
 const appearanceOptions: Array<{
     value: Appearance;
@@ -94,7 +102,7 @@ export function UserMenuContent({ user }: Props) {
         router.flushAll();
     };
 
-    const roleLabel = user.jenis_anggota === 'dosen' ? 'Dosen' : 'Mahasiswa';
+    const jenisLabel = labelJenisAnggota(user.jenis_anggota);
 
     return (
         <>
@@ -110,13 +118,27 @@ export function UserMenuContent({ user }: Props) {
                             {user.nama_lengkap}
                         </span>
                         <span className="truncate font-mono text-xs text-muted-foreground tabular-nums">
-                            {user.nim_nip} · {roleLabel}
+                            {user.nim_nip} · {jenisLabel}
                         </span>
                     </div>
                 </div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuGroup>
+                {user.permissions.is_internal && (
+                    <DropdownMenuItem asChild>
+                        <Link
+                            className="flex w-full cursor-pointer items-center"
+                            href={internalDashboard()}
+                            prefetch
+                            onClick={cleanup}
+                            data-test="switch-to-internal"
+                        >
+                            <LayoutDashboard className="mr-2" />
+                            Ruang pengelola
+                        </Link>
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem asChild>
                     <Link
                         className="flex w-full cursor-pointer items-center"
@@ -160,7 +182,7 @@ export function UserMenuContent({ user }: Props) {
     );
 }
 
-export function InternalUserMenuContent({ internal }: InternalProps) {
+export function InternalUserMenuContent({ user }: Props) {
     const cleanup = useMobileNavigation();
     const getInitials = useInitials();
 
@@ -170,7 +192,8 @@ export function InternalUserMenuContent({ internal }: InternalProps) {
     };
 
     const roleLabel =
-        internal.role === 'pimpinan' ? 'Pimpinan' : 'Petugas Perpustakaan';
+        user.role === 'pimpinan' ? 'Pimpinan' : 'Petugas Perpustakaan';
+    const jenisLabel = labelJenisAnggota(user.jenis_anggota);
 
     return (
         <>
@@ -178,26 +201,65 @@ export function InternalUserMenuContent({ internal }: InternalProps) {
                 <div className="flex items-center gap-2.5 px-2 py-2 text-left">
                     <Avatar className="size-9 overflow-hidden rounded-full border border-border">
                         <AvatarFallback className="bg-secondary text-xs font-medium text-foreground">
-                            {getInitials(internal.nama_lengkap)}
+                            {getInitials(user.nama_lengkap)}
                         </AvatarFallback>
                     </Avatar>
                     <div className="grid min-w-0 flex-1 leading-tight">
                         <span className="truncate text-sm font-medium text-foreground">
-                            {internal.nama_lengkap}
+                            {user.nama_lengkap}
                         </span>
                         <span className="truncate text-xs text-muted-foreground tabular-nums">
-                            {internal.nip} · {roleLabel}
+                            {user.nim_nip} · {jenisLabel} ({roleLabel})
                         </span>
                     </div>
                 </div>
             </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuGroup>
+                {user.permissions.can_borrow && (
+                    <DropdownMenuItem asChild>
+                        <Link
+                            className="flex w-full cursor-pointer items-center"
+                            href={dashboard()}
+                            prefetch
+                            onClick={cleanup}
+                            data-test="switch-to-member"
+                        >
+                            <BookOpen className="mr-2" />
+                            Ruang anggota
+                        </Link>
+                    </DropdownMenuItem>
+                )}
+                <DropdownMenuItem asChild>
+                    <Link
+                        className="flex w-full cursor-pointer items-center"
+                        href={editProfile()}
+                        prefetch
+                        onClick={cleanup}
+                    >
+                        <UserRound className="mr-2" />
+                        Profil akun
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link
+                        className="flex w-full cursor-pointer items-center"
+                        href={editSecurity()}
+                        prefetch
+                        onClick={cleanup}
+                    >
+                        <ShieldCheck className="mr-2" />
+                        Keamanan akun
+                    </Link>
+                </DropdownMenuItem>
+            </DropdownMenuGroup>
             <DropdownMenuSeparator />
             <AppearanceSelector />
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
                 <Link
                     className="flex w-full cursor-pointer items-center text-destructive focus:text-destructive"
-                    href={internalLogout()}
+                    href={logout()}
                     method="post"
                     as="button"
                     onClick={handleLogout}

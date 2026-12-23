@@ -40,13 +40,12 @@ trait UsesIsolatedMysqlTestDatabase
         array $penggunaIds = [],
         array $bukuIds = [],
     ): void {
-        if ($anggotaIds !== []) {
-            DB::table('audit_log')->whereIn('id_anggota', $anggotaIds)->delete();
-            DB::table('waiting_list')->whereIn('id_anggota', $anggotaIds)->delete();
-        }
+        $allAnggotaIds = array_values(array_unique(array_merge($anggotaIds, $penggunaIds)));
 
-        if ($penggunaIds !== []) {
-            DB::table('audit_log')->whereIn('id_pengguna_internal', $penggunaIds)->delete();
+        if ($allAnggotaIds !== []) {
+            DB::table('audit_log')->whereIn('id_anggota', $allAnggotaIds)->delete();
+            DB::table('audit_log')->whereIn('id_pengguna_internal', $allAnggotaIds)->delete();
+            DB::table('waiting_list')->whereIn('id_anggota', $allAnggotaIds)->delete();
         }
 
         if ($transaksiIds !== []) {
@@ -55,14 +54,19 @@ trait UsesIsolatedMysqlTestDatabase
             DB::table('peminjaman')->whereIn('id_transaksi', $transaksiIds)->delete();
         }
 
-        if ($anggotaIds !== []) {
-            $memberTx = DB::table('peminjaman')->whereIn('id_anggota', $anggotaIds)->pluck('id_transaksi')->all();
+        if ($allAnggotaIds !== []) {
+            $memberTx = DB::table('peminjaman')
+                ->whereIn('id_anggota', $allAnggotaIds)
+                ->orWhereIn('petugas_id', $allAnggotaIds)
+                ->pluck('id_transaksi')
+                ->all();
             if ($memberTx !== []) {
                 DB::table('denda')->whereIn('id_transaksi', $memberTx)->delete();
                 DB::table('detail_peminjaman')->whereIn('id_transaksi', $memberTx)->delete();
                 DB::table('peminjaman')->whereIn('id_transaksi', $memberTx)->delete();
             }
-            DB::table('anggota')->whereIn('id_anggota', $anggotaIds)->delete();
+            DB::table('detail_peminjaman')->whereIn('petugas_kembali_id', $allAnggotaIds)->update(['petugas_kembali_id' => null]);
+            DB::table('anggota')->whereIn('id_anggota', $allAnggotaIds)->delete();
         }
 
         if ($bukuIds !== []) {
@@ -70,10 +74,6 @@ trait UsesIsolatedMysqlTestDatabase
             DB::table('detail_peminjaman')->whereIn('id_buku', $bukuIds)->delete();
             DB::table('eksemplar')->whereIn('id_buku', $bukuIds)->delete();
             DB::table('koleksi')->whereIn('id_buku', $bukuIds)->delete();
-        }
-
-        if ($penggunaIds !== []) {
-            DB::table('pengguna_internal')->whereIn('id_pengguna', $penggunaIds)->delete();
         }
     }
 }

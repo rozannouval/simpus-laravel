@@ -76,7 +76,17 @@ export default function AnggotaShow({
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
 
     const jenisLabel =
-        anggota.jenis_anggota === 'dosen' ? 'Dosen' : 'Mahasiswa';
+        anggota.jenis_anggota === 'dosen'
+            ? 'Dosen'
+            : anggota.jenis_anggota === 'pegawai'
+              ? 'Pegawai'
+              : 'Mahasiswa';
+    const roleLabel =
+        anggota.role === 'pimpinan'
+            ? 'Pimpinan'
+            : anggota.role === 'petugas'
+              ? 'Petugas'
+              : 'Anggota';
 
     const statusFormDefinition = anggota.status_aktif
         ? nonaktifkan.form(anggota.id_anggota)
@@ -108,15 +118,30 @@ export default function AnggotaShow({
                                     {anggota.nama_lengkap}
                                 </h1>
                                 <span className="mt-0.5 text-[13px] text-muted-foreground tabular-nums">
-                                    {anggota.nim_nip} · {jenisLabel}
+                                    {anggota.nim_nip} · {jenisLabel} ·{' '}
+                                    {roleLabel}
                                 </span>
                             </div>
                         </div>
 
-                        <InternalStatusPill
-                            tone={anggota.status_aktif ? 'mint' : 'coral'}
-                            label={anggota.status_aktif ? 'Aktif' : 'Nonaktif'}
-                        />
+                        <div className="flex items-center gap-2">
+                            <InternalStatusPill
+                                tone={
+                                    anggota.role === 'pimpinan'
+                                        ? 'yellow'
+                                        : anggota.role === 'petugas'
+                                          ? 'neutral'
+                                          : 'mint'
+                                }
+                                label={roleLabel}
+                            />
+                            <InternalStatusPill
+                                tone={anggota.status_aktif ? 'mint' : 'coral'}
+                                label={
+                                    anggota.status_aktif ? 'Aktif' : 'Nonaktif'
+                                }
+                            />
+                        </div>
                     </div>
                 </div>
 
@@ -134,8 +159,8 @@ export default function AnggotaShow({
                                     Identitas kampus
                                 </h2>
                                 <p className="text-[13px] text-muted-foreground">
-                                    Bidang identitas induk bersifat baca saja
-                                    dan diperbarui melalui sinkronisasi BAAK.
+                                    Bidang identitas induk dan role hak akses
+                                    bersifat baca saja pada formulir ini.
                                 </p>
                             </div>
 
@@ -162,6 +187,14 @@ export default function AnggotaShow({
                                     </dt>
                                     <dd className="text-foreground sm:col-span-2">
                                         {jenisLabel}
+                                    </dd>
+                                </div>
+                                <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">
+                                    <dt className="text-muted-foreground">
+                                        Hak akses (role)
+                                    </dt>
+                                    <dd className="text-foreground sm:col-span-2">
+                                        {roleLabel}
                                     </dd>
                                 </div>
                                 <div className="grid grid-cols-1 gap-1 py-3 sm:grid-cols-3">

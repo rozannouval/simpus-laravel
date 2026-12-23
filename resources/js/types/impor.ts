@@ -1,3 +1,5 @@
+import type { JenisAnggota, UserRole } from './auth';
+
 export type PerubahanBidang = {
     bidang: string;
     lama: string;
@@ -11,8 +13,9 @@ export type BarisPratinjauValid = {
     nama_lengkap: string;
     email: string;
     no_telepon: string;
-    jenis_anggota: 'mahasiswa' | 'dosen';
+    jenis_anggota: JenisAnggota;
     jurusan_prodi: string;
+    role: UserRole;
     status_aktif: boolean;
     perubahan: PerubahanBidang[];
 };

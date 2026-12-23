@@ -124,16 +124,38 @@ test('menolak formula berbahaya CSV, formula XML XLSX, dan arsip bermacro', func
     }
 });
 
-test('menolak header salah, ganda, kolom role ilegal, notasi ilmiah, dan menetralkan CSV kesalahan', function () {
+test('menolak header salah, ganda, eskalasi role ilegal, notasi ilmiah, dan menetralkan CSV kesalahan', function () {
     $parser = new ImporAnggotaParser;
     $generator = new GeneratorTemplateAnggota;
 
-    expect(KontrakImporAnggota::validasiHeaders(['nim_nip', 'nama_lengkap', 'email', 'no_telepon', 'status', 'jurusan_prodi', 'role']))
+    expect(KontrakImporAnggota::validasiHeaders(['nim_nip', 'nama_lengkap', 'email', 'no_telepon', 'jenis_anggota', 'jurusan_prodi', 'role']))
+        ->toBeEmpty();
+    expect(KontrakImporAnggota::validasiHeaders(['nim_nip', 'nama_lengkap', 'email', 'no_telepon', 'jenis_anggota', 'jurusan_prodi', 'is_admin']))
+        ->not->toBeEmpty();
+    expect(KontrakImporAnggota::validasiHeaders(['nim_nip', 'nama_lengkap', 'email', 'no_telepon', 'status', 'jenis_anggota', 'jurusan_prodi']))
         ->not->toBeEmpty();
     expect(KontrakImporAnggota::validasiHeaders(['nim_nip', 'nim_nip', 'nama_lengkap', 'email', 'no_telepon', 'status', 'jurusan_prodi']))
         ->not->toBeEmpty();
     expect(KontrakImporAnggota::validasiHeaders(['nim_nip', 'nama_lengkap']))
         ->not->toBeEmpty();
+
+    $csvRoleEscalation = implode("\n", [
+        'nim_nip,nama_lengkap,email,no_telepon,jenis_anggota,jurusan_prodi,role',
+        '001234,Ayu Naik Role,ayu-role@example.invalid,081200000001,pegawai,,petugas',
+        '001235,Budi Naik Pmp,budi-role@example.invalid,081200000002,dosen,Sistem Informasi,pimpinan',
+        '001236,Pegawai Valid,pgw@example.invalid,081200000003,pegawai,,',
+    ]);
+    $rolePath = makeTempFile($csvRoleEscalation, 'csv');
+    try {
+        $roleRes = $parser->parse($rolePath, 'csv');
+        expect($roleRes->adalahValid())->toBeFalse()
+            ->and($roleRes->barisValid)->toHaveCount(1)
+            ->and($roleRes->barisValid[0]['jenis_anggota'])->toBe('pegawai')
+            ->and($roleRes->barisValid[0]['jurusan_prodi'])->toBe('')
+            ->and($roleRes->barisBermasalah)->toHaveCount(2);
+    } finally {
+        @unlink($rolePath);
+    }
 
     $csvScientific = implode("\n", [
         'nim_nip,nama_lengkap,email,no_telepon,status,jurusan_prodi',

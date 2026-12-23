@@ -7,7 +7,6 @@ use App\Http\Requests\Petugas\UbahStatusAnggotaRequest;
 use App\Http\Requests\Petugas\UpdateAnggotaRequest;
 use App\Models\Anggota;
 use App\Models\AuditLog;
-use App\Models\PenggunaInternal;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,13 +23,15 @@ class AnggotaController extends Controller
         $validated = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
             'prodi' => ['nullable', 'string', 'max:50'],
-            'jenis' => ['nullable', 'string', 'in:mahasiswa,dosen'],
+            'jenis' => ['nullable', 'string', 'in:mahasiswa,dosen,pegawai'],
+            'role' => ['nullable', 'string', 'in:anggota,petugas,pimpinan'],
             'status' => ['nullable', 'string', 'in:aktif,nonaktif'],
         ]);
 
         $queryText = trim((string) ($validated['q'] ?? ''));
         $prodi = trim((string) ($validated['prodi'] ?? ''));
         $jenis = (string) ($validated['jenis'] ?? '');
+        $role = (string) ($validated['role'] ?? '');
         $status = (string) ($validated['status'] ?? '');
 
         $hasPeminjaman = Schema::hasTable('peminjaman');
@@ -45,6 +46,7 @@ class AnggotaController extends Controller
             'no_telepon',
             'jenis_anggota',
             'jurusan_prodi',
+            'role',
             'status_aktif',
             'tanggal_daftar',
         ]);
@@ -66,6 +68,10 @@ class AnggotaController extends Controller
 
         if ($jenis !== '') {
             $query->where('jenis_anggota', $jenis);
+        }
+
+        if ($role !== '') {
+            $query->where('role', $role);
         }
 
         if ($status === 'aktif') {
@@ -129,6 +135,7 @@ class AnggotaController extends Controller
                 'no_telepon' => $row->no_telepon,
                 'jenis_anggota' => $row->jenis_anggota,
                 'jurusan_prodi' => $row->jurusan_prodi,
+                'role' => $row->role ?: 'anggota',
                 'status_aktif' => $row->isAktif(),
                 'tanggal_daftar' => $row->tanggal_daftar?->toDateString(),
                 'pinjaman_aktif_count' => $pinjamanCounts[$row->id_anggota] ?? 0,
@@ -167,6 +174,7 @@ class AnggotaController extends Controller
                 'q' => $queryText,
                 'prodi' => $prodi,
                 'jenis' => $jenis,
+                'role' => $role,
                 'status' => $status,
             ],
             'prodiOptions' => $prodiOptions,
@@ -255,7 +263,7 @@ class AnggotaController extends Controller
         $auditLogs = [];
         if ($hasAudit) {
             $auditLogs = array_values(DB::table('audit_log')
-                ->leftJoin('pengguna_internal', 'audit_log.id_pengguna_internal', '=', 'pengguna_internal.id_pengguna')
+                ->leftJoin('anggota as pelaku', 'audit_log.id_pengguna_internal', '=', 'pelaku.id_anggota')
                 ->where('audit_log.id_anggota', $anggota->id_anggota)
                 ->orderByDesc('audit_log.timestamp')
                 ->orderByDesc('audit_log.id_log')
@@ -265,7 +273,7 @@ class AnggotaController extends Controller
                     'audit_log.aksi',
                     'audit_log.deskripsi',
                     'audit_log.timestamp',
-                    'pengguna_internal.nama_lengkap as pelaku_nama',
+                    'pelaku.nama_lengkap as pelaku_nama',
                 ])
                 ->get()
                 ->map(static fn (object $row): array => [
@@ -286,6 +294,7 @@ class AnggotaController extends Controller
                 'no_telepon' => $anggota->no_telepon,
                 'jenis_anggota' => $anggota->jenis_anggota,
                 'jurusan_prodi' => $anggota->jurusan_prodi,
+                'role' => $anggota->role ?: 'anggota',
                 'status_aktif' => $anggota->isAktif(),
                 'tanggal_daftar' => $anggota->tanggal_daftar?->toDateString(),
                 'pinjaman_terbuka_count' => $pinjamanTerbukaCount,
@@ -299,8 +308,8 @@ class AnggotaController extends Controller
 
     public function update(UpdateAnggotaRequest $request, Anggota $anggota): RedirectResponse
     {
-        $operator = $request->user('internal');
-        abort_unless($operator instanceof PenggunaInternal, 403);
+        $operator = $request->user('web');
+        abort_unless($operator instanceof Anggota && $operator->isAktif() && $operator->isPetugas(), 403);
 
         $validated = $request->validated();
 
@@ -342,7 +351,7 @@ class AnggotaController extends Controller
 
             AuditLog::query()->create([
                 'id_anggota' => $locked->id_anggota,
-                'id_pengguna_internal' => $operator->id_pengguna,
+                'id_pengguna_internal' => $operator->id_anggota,
                 'aksi' => 'perbarui_anggota',
                 'deskripsi' => 'Memperbarui bidang: '.implode(', ', $changedFields),
                 'timestamp' => Carbon::now('Asia/Jakarta'),
@@ -357,8 +366,8 @@ class AnggotaController extends Controller
 
     public function deactivate(UbahStatusAnggotaRequest $request, Anggota $anggota): RedirectResponse
     {
-        $operator = $request->user('internal');
-        abort_unless($operator instanceof PenggunaInternal, 403);
+        $operator = $request->user('web');
+        abort_unless($operator instanceof Anggota && $operator->isAktif() && $operator->isPetugas(), 403);
 
         $alasan = trim((string) $request->validated('alasan'));
 
@@ -385,7 +394,7 @@ class AnggotaController extends Controller
 
             AuditLog::query()->create([
                 'id_anggota' => $locked->id_anggota,
-                'id_pengguna_internal' => $operator->id_pengguna,
+                'id_pengguna_internal' => $operator->id_anggota,
                 'aksi' => 'nonaktifkan_anggota',
                 'deskripsi' => $deskripsi,
                 'timestamp' => Carbon::now('Asia/Jakarta'),
@@ -400,8 +409,8 @@ class AnggotaController extends Controller
 
     public function activate(UbahStatusAnggotaRequest $request, Anggota $anggota): RedirectResponse
     {
-        $operator = $request->user('internal');
-        abort_unless($operator instanceof PenggunaInternal, 403);
+        $operator = $request->user('web');
+        abort_unless($operator instanceof Anggota && $operator->isAktif() && $operator->isPetugas(), 403);
 
         $alasan = trim((string) $request->validated('alasan'));
 
@@ -416,7 +425,7 @@ class AnggotaController extends Controller
 
             AuditLog::query()->create([
                 'id_anggota' => $locked->id_anggota,
-                'id_pengguna_internal' => $operator->id_pengguna,
+                'id_pengguna_internal' => $operator->id_anggota,
                 'aksi' => 'aktifkan_anggota',
                 'deskripsi' => 'Aktivasi kembali akun. Alasan: '.$alasan,
                 'timestamp' => Carbon::now('Asia/Jakarta'),
@@ -447,8 +456,13 @@ class AnggotaController extends Controller
         }
 
         $jenis = (string) $request->query('jenis', '');
-        if ($jenis === 'mahasiswa' || $jenis === 'dosen') {
+        if (in_array($jenis, Anggota::JENIS_ANGGOTA, true)) {
             $params['jenis'] = $jenis;
+        }
+
+        $role = (string) $request->query('role', '');
+        if (in_array($role, Anggota::ROLES, true)) {
+            $params['role'] = $role;
         }
 
         $status = (string) $request->query('status', '');

@@ -2,8 +2,8 @@
 
 namespace App\Policies;
 
+use App\Models\Anggota;
 use App\Models\Koleksi;
-use App\Models\PenggunaInternal;
 
 class KoleksiPolicy
 {
@@ -34,7 +34,7 @@ class KoleksiPolicy
 
     private function isPetugasAktif(mixed $actor): bool
     {
-        return $actor instanceof PenggunaInternal
+        return $actor instanceof Anggota
             && $actor->isAktif()
             && $actor->isPetugas();
     }

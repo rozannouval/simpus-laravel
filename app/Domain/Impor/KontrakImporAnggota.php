@@ -18,14 +18,40 @@ final class KontrakImporAnggota
         'nama_lengkap',
         'email',
         'no_telepon',
-        'status',
         'jurusan_prodi',
+    ];
+
+    /**
+     * Canonical template header columns matching the unified anggota schema.
+     *
+     * @var list<string>
+     */
+    public const HEADER_TEMPLATE = [
+        'nim_nip',
+        'nama_lengkap',
+        'email',
+        'no_telepon',
+        'jenis_anggota',
+        'jurusan_prodi',
+        'role',
+        'status_aktif',
+    ];
+
+    /**
+     * @var list<string>
+     */
+    public const HEADER_JENIS_ALIASES = [
+        'jenis_anggota',
+        'status',
     ];
 
     /**
      * @var list<string>
      */
     public const HEADER_OPSIONAL = [
+        'jenis_anggota',
+        'status',
+        'role',
         'status_aktif',
     ];
 
@@ -33,7 +59,6 @@ final class KontrakImporAnggota
      * @var list<string>
      */
     public const HEADER_HAK_AKSES_TERLARANG = [
-        'role',
         'peran',
         'is_admin',
         'admin',
@@ -88,6 +113,14 @@ final class KontrakImporAnggota
             if (! in_array($required, $seen, true)) {
                 $errors[] = "Header wajib tidak ditemukan: '{$required}'.";
             }
+        }
+
+        $hasJenis = in_array('jenis_anggota', $seen, true);
+        $hasStatus = in_array('status', $seen, true);
+        if (! $hasJenis && ! $hasStatus) {
+            $errors[] = "Header kategori wajib ditemukan: 'jenis_anggota' (atau 'status').";
+        } elseif ($hasJenis && $hasStatus) {
+            $errors[] = "Gunakan salah satu header kategori saja: 'jenis_anggota' atau 'status'.";
         }
 
         return $errors;

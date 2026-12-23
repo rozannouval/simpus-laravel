@@ -2,8 +2,8 @@
 
 namespace App\Console\Commands;
 
+use App\Models\Anggota;
 use App\Models\AuditLog;
-use App\Models\PenggunaInternal;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -17,10 +17,11 @@ class BuatPenggunaInternalCommand extends Command
      * @var string
      */
     protected $signature = 'simpus:buat-pengguna-internal
-        {--nip= : NIP pegawai}
+        {--nip= : NIP pegawai atau dosen}
         {--nama= : Nama lengkap}
-        {--email= : Email pegawai}
+        {--email= : Email akun}
         {--telepon= : Nomor telepon opsional}
+        {--jenis=pegawai : Kategori civitas (pegawai atau dosen)}
         {--role= : Role (petugas atau pimpinan)}
         {--password= : Kata sandi minimal 8 karakter}
         {--aktif : Langsung aktifkan akun}';
@@ -28,15 +29,17 @@ class BuatPenggunaInternalCommand extends Command
     /**
      * @var string
      */
-    protected $description = 'Provisi akun pengguna internal (petugas/pimpinan) secara administratif dan teraudit';
+    protected $description = 'Provisi akun petugas/pimpinan pada tabel anggota terpadu secara administratif dan teraudit';
 
     public function handle(): int
     {
-        $nip = $this->readStringOption('nip', 'NIP pegawai');
+        $nip = $this->readStringOption('nip', 'NIP pegawai/dosen');
         $nama = $this->readStringOption('nama', 'Nama lengkap');
-        $email = $this->readStringOption('email', 'Email pegawai');
+        $email = $this->readStringOption('email', 'Email akun');
         $teleponRaw = $this->option('telepon');
         $telepon = is_string($teleponRaw) && trim($teleponRaw) !== '' ? trim($teleponRaw) : null;
+        $jenisRaw = $this->option('jenis');
+        $jenisValue = is_string($jenisRaw) && trim($jenisRaw) !== '' ? strtolower(trim($jenisRaw)) : 'pegawai';
         $role = $this->option('role');
         $roleValue = is_string($role) && trim($role) !== ''
             ? trim($role)
@@ -48,17 +51,19 @@ class BuatPenggunaInternalCommand extends Command
         $aktif = (bool) $this->option('aktif');
 
         $validator = Validator::make([
-            'nip' => $nip,
+            'nim_nip' => $nip,
             'nama_lengkap' => $nama,
             'email' => $email,
             'no_telepon' => $telepon,
+            'jenis_anggota' => $jenisValue,
             'role' => $roleValue,
             'password' => $password,
         ], [
-            'nip' => ['required', 'string', 'max:20', 'unique:pengguna_internal,nip'],
+            'nim_nip' => ['required', 'string', 'max:20', 'unique:anggota,nim_nip'],
             'nama_lengkap' => ['required', 'string', 'max:100'],
-            'email' => ['required', 'email', 'max:100', 'unique:pengguna_internal,email'],
+            'email' => ['required', 'email', 'max:100', 'unique:anggota,email'],
             'no_telepon' => ['nullable', 'string', 'max:15'],
+            'jenis_anggota' => ['required', 'string', 'in:pegawai,dosen'],
             'role' => ['required', 'string', 'in:petugas,pimpinan'],
             'password' => ['required', 'string', 'min:8'],
         ]);
@@ -72,24 +77,28 @@ class BuatPenggunaInternalCommand extends Command
         }
 
         $prefix = $roleValue === 'pimpinan' ? 'PMP-' : 'PTG-';
-        $idPengguna = $this->generateUniqueId($prefix);
+        $idAnggota = $this->generateUniqueId($prefix);
 
-        $pengguna = DB::transaction(function () use ($idPengguna, $nip, $nama, $email, $telepon, $roleValue, $password, $aktif): PenggunaInternal {
-            $created = PenggunaInternal::query()->create([
-                'id_pengguna' => $idPengguna,
-                'nip' => $nip,
+        $akun = DB::transaction(function () use ($idAnggota, $nip, $nama, $email, $telepon, $jenisValue, $roleValue, $password, $aktif): Anggota {
+            $created = Anggota::query()->create([
+                'id_anggota' => $idAnggota,
+                'nim_nip' => $nip,
                 'nama_lengkap' => $nama,
                 'email' => $email,
                 'no_telepon' => $telepon,
+                'jenis_anggota' => $jenisValue,
+                'jurusan_prodi' => null,
                 'role' => $roleValue,
                 'password_hash' => Hash::make($password),
                 'status_aktif' => $aktif,
+                'tanggal_daftar' => Carbon::now('Asia/Jakarta')->toDateString(),
             ]);
 
             AuditLog::query()->create([
-                'id_pengguna_internal' => $created->id_pengguna,
+                'id_anggota' => $created->id_anggota,
+                'id_pengguna_internal' => $created->id_anggota,
                 'aksi' => 'provisi_pengguna_internal',
-                'deskripsi' => 'Provisi akun internal melalui CLI administratif ('.$created->role.', aktif='.($aktif ? 'ya' : 'tidak').')',
+                'deskripsi' => 'Provisi akun internal melalui CLI administratif (jenis='.$created->jenis_anggota.', role='.$created->role.', aktif='.($aktif ? 'ya' : 'tidak').')',
                 'timestamp' => Carbon::now('Asia/Jakarta'),
                 'ip_address' => 'cli',
             ]);
@@ -97,11 +106,12 @@ class BuatPenggunaInternalCommand extends Command
             return $created;
         });
 
-        $this->info('Akun internal berhasil dibuat.');
-        $this->line('ID: '.$pengguna->id_pengguna);
-        $this->line('NIP: '.$pengguna->nip);
-        $this->line('Role: '.$pengguna->role);
-        $this->line('Status: '.($pengguna->isAktif() ? 'aktif' : 'nonaktif'));
+        $this->info('Akun internal berhasil dibuat pada tabel anggota.');
+        $this->line('ID: '.$akun->id_anggota);
+        $this->line('NIP: '.$akun->nim_nip);
+        $this->line('Jenis: '.$akun->jenis_anggota);
+        $this->line('Role: '.$akun->role);
+        $this->line('Status: '.($akun->isAktif() ? 'aktif' : 'nonaktif'));
 
         return self::SUCCESS;
     }
@@ -121,7 +131,7 @@ class BuatPenggunaInternalCommand extends Command
     {
         do {
             $candidate = $prefix.strtoupper(Str::random(8));
-        } while (PenggunaInternal::query()->whereKey($candidate)->exists());
+        } while (Anggota::query()->whereKey($candidate)->exists());
 
         return $candidate;
     }

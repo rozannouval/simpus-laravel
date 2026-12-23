@@ -7,6 +7,9 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Carbon;
 
 /**
+ * @deprecated Tabel pengguna_internal dipertahankan hanya untuk keamanan rollback selama transisi
+ *             ke satu tabel anggota (jenis_anggota + role). Jangan gunakan model ini pada fitur baru.
+ *
  * @property string $id_pengguna
  * @property string $nip
  * @property string $nama_lengkap

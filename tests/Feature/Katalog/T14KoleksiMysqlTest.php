@@ -4,7 +4,6 @@ use App\Models\Anggota;
 use App\Models\AuditLog;
 use App\Models\Eksemplar;
 use App\Models\Koleksi;
-use App\Models\PenggunaInternal;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -19,28 +18,29 @@ beforeEach(function () {
     $this->activateIsolatedMysqlTestDatabase();
     $this->createdBukuIds = [];
     $this->cleanupSyntheticRows(
-        anggotaIds: ['T14-MHS-01'],
+        anggotaIds: ['T14-MHS-01', 'T14-PTG-01', 'T14-PMP-01'],
         transaksiIds: ['T14-TX-01', 'T14-TX-02'],
-        penggunaIds: ['T14-PTG-01', 'T14-PMP-01'],
     );
     DB::table('koleksi')->where('isbn', 'like', '978-T14-%')->delete();
     DB::table('audit_log')->where('id_pengguna_internal', 'T14-PTG-01')->delete();
 
-    PenggunaInternal::query()->create([
-        'id_pengguna' => 'T14-PTG-01',
-        'nip' => '1990141',
+    Anggota::query()->create([
+        'id_anggota' => 'T14-PTG-01',
+        'nim_nip' => '1990141',
         'nama_lengkap' => 'Petugas T14',
         'email' => 't14-ptg@example.invalid',
+        'jenis_anggota' => 'pegawai',
         'role' => 'petugas',
         'password_hash' => Hash::make('SandiPtg#2026'),
         'status_aktif' => true,
     ]);
 
-    PenggunaInternal::query()->create([
-        'id_pengguna' => 'T14-PMP-01',
-        'nip' => '1978141',
+    Anggota::query()->create([
+        'id_anggota' => 'T14-PMP-01',
+        'nim_nip' => '1978141',
         'nama_lengkap' => 'Pimpinan T14',
         'email' => 't14-pmp@example.invalid',
+        'jenis_anggota' => 'pegawai',
         'role' => 'pimpinan',
         'password_hash' => Hash::make('SandiPmp#2026'),
         'status_aktif' => true,
@@ -53,6 +53,7 @@ beforeEach(function () {
         'email' => 't14-mhs@example.invalid',
         'jenis_anggota' => 'mahasiswa',
         'jurusan_prodi' => 'Teknik Informatika',
+        'role' => 'anggota',
         'status_aktif' => true,
         'password_hash' => Hash::make('SandiMhs#2026'),
     ]);
@@ -196,7 +197,7 @@ test('guests, members, and pimpinan are denied access to all petugas koleksi rou
     $this->createdBukuIds[] = $buku->id_buku;
 
     $mhs = Anggota::query()->findOrFail('T14-MHS-01');
-    $pimpinan = PenggunaInternal::query()->findOrFail('T14-PMP-01');
+    $pimpinan = Anggota::query()->findOrFail('T14-PMP-01');
 
     $this->get('/petugas/koleksi')->assertRedirect('/login');
     $this->get('/petugas/koleksi/buat')->assertRedirect('/login');
@@ -204,21 +205,21 @@ test('guests, members, and pimpinan are denied access to all petugas koleksi rou
     $this->actingAs($mhs, 'web')->get('/petugas/koleksi')->assertForbidden();
     $this->actingAs($mhs, 'web')->post('/petugas/koleksi', ['judul' => 'Coba'])->assertForbidden();
 
-    $this->actingAs($pimpinan, 'internal')->get('/petugas/koleksi')->assertForbidden();
-    $this->actingAs($pimpinan, 'internal')->get('/petugas/koleksi/buat')->assertForbidden();
-    $this->actingAs($pimpinan, 'internal')->post('/petugas/koleksi', ['judul' => 'Coba'])->assertForbidden();
-    $this->actingAs($pimpinan, 'internal')->get("/petugas/koleksi/{$buku->id_buku}")->assertForbidden();
-    $this->actingAs($pimpinan, 'internal')->patch("/petugas/koleksi/{$buku->id_buku}", ['judul' => 'Coba'])->assertForbidden();
-    $this->actingAs($pimpinan, 'internal')->delete("/petugas/koleksi/{$buku->id_buku}")->assertForbidden();
-    $this->actingAs($pimpinan, 'internal')->get("/petugas/koleksi/{$buku->id_buku}/label-qr")->assertForbidden();
+    $this->actingAs($pimpinan, 'web')->get('/petugas/koleksi')->assertForbidden();
+    $this->actingAs($pimpinan, 'web')->get('/petugas/koleksi/buat')->assertForbidden();
+    $this->actingAs($pimpinan, 'web')->post('/petugas/koleksi', ['judul' => 'Coba'])->assertForbidden();
+    $this->actingAs($pimpinan, 'web')->get("/petugas/koleksi/{$buku->id_buku}")->assertForbidden();
+    $this->actingAs($pimpinan, 'web')->patch("/petugas/koleksi/{$buku->id_buku}", ['judul' => 'Coba'])->assertForbidden();
+    $this->actingAs($pimpinan, 'web')->delete("/petugas/koleksi/{$buku->id_buku}")->assertForbidden();
+    $this->actingAs($pimpinan, 'web')->get("/petugas/koleksi/{$buku->id_buku}/label-qr")->assertForbidden();
 });
 
 test('petugas can create, validate stock and covers, update with old cover cleanup, and normalize digital stock', function () {
     Storage::fake('public');
-    $petugas = PenggunaInternal::query()->findOrFail('T14-PTG-01');
+    $petugas = Anggota::query()->findOrFail('T14-PTG-01');
 
     // Invalid stock, year, digital_file_path, and SVG cover rejected
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->post('/petugas/koleksi', [
             'judul' => 'Invalid T14',
             'jenis_koleksi' => 'buku_komputer',
@@ -232,7 +233,7 @@ test('petugas can create, validate stock and covers, update with old cover clean
 
     // Create physical book with valid PNG cover
     $firstCover = UploadedFile::fake()->image('cover1.png', 200, 300);
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->post('/petugas/koleksi', [
             'isbn' => '978-T14-CRUD1',
             'judul' => 'Pemrograman Web T14',
@@ -254,7 +255,7 @@ test('petugas can create, validate stock and covers, update with old cover clean
 
     // Replace cover via POST + _method=patch
     $secondCover = UploadedFile::fake()->image('cover2.png', 200, 300);
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->post("/petugas/koleksi/{$buku->id_buku}", [
             '_method' => 'patch',
             'isbn' => '978-T14-CRUD1',
@@ -275,7 +276,7 @@ test('petugas can create, validate stock and covers, update with old cover clean
 
     // Remove cover with hapus_sampul
     $storedSecond = $buku->cover_image;
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->patch("/petugas/koleksi/{$buku->id_buku}", [
             'isbn' => '978-T14-CRUD1',
             'judul' => 'Pemrograman Web Edisi 2',
@@ -290,7 +291,7 @@ test('petugas can create, validate stock and covers, update with old cover clean
     Storage::disk('public')->assertMissing($storedSecond);
 
     // Digital book normalizes stock to 0/0 and clears rak
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->post('/petugas/koleksi', [
             'isbn' => '978-T14-DIG1',
             'judul' => 'E-Book T14',
@@ -312,7 +313,7 @@ test('petugas can create, validate stock and covers, update with old cover clean
 
 test('petugas cannot reduce total below borrowed count, exceed available limit, change borrowed type, or delete books with history or queue', function () {
     Storage::fake('public');
-    $petugas = PenggunaInternal::query()->findOrFail('T14-PTG-01');
+    $petugas = Anggota::query()->findOrFail('T14-PTG-01');
 
     // Create book with 3 copies, 2 actively borrowed
     $buku = Koleksi::query()->create([
@@ -343,7 +344,7 @@ test('petugas cannot reduce total below borrowed count, exceed available limit, 
     ]);
 
     // Reducing total to 1 (< 2 borrowed) rejected
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->patch("/petugas/koleksi/{$buku->id_buku}", [
             'judul' => $buku->judul,
             'jenis_koleksi' => 'buku_komputer',
@@ -353,7 +354,7 @@ test('petugas cannot reduce total below borrowed count, exceed available limit, 
         ->assertSessionHasErrors('jumlah_eksemplar');
 
     // Setting tersedia to 2 (> 3 - 2 = 1) rejected
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->patch("/petugas/koleksi/{$buku->id_buku}", [
             'judul' => $buku->judul,
             'jenis_koleksi' => 'buku_komputer',
@@ -363,7 +364,7 @@ test('petugas cannot reduce total below borrowed count, exceed available limit, 
         ->assertSessionHasErrors('tersedia');
 
     // Changing type to referensi while borrowed rejected
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->patch("/petugas/koleksi/{$buku->id_buku}", [
             'judul' => $buku->judul,
             'jenis_koleksi' => 'referensi',
@@ -373,7 +374,7 @@ test('petugas cannot reduce total below borrowed count, exceed available limit, 
         ->assertSessionHasErrors('jenis_koleksi');
 
     // Increasing total to 4 and tersedia to 2 succeeds
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->patch("/petugas/koleksi/{$buku->id_buku}", [
             'judul' => $buku->judul,
             'jenis_koleksi' => 'buku_komputer',
@@ -384,7 +385,7 @@ test('petugas cannot reduce total below borrowed count, exceed available limit, 
     expect($buku->fresh()->jumlah_eksemplar)->toBe(4)->and($buku->fresh()->tersedia)->toBe(2);
 
     // Delete blocked by loan history
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->delete("/petugas/koleksi/{$buku->id_buku}")
         ->assertSessionHasErrors('hapus');
     expect(Koleksi::query()->find($buku->id_buku))->not->toBeNull();
@@ -403,7 +404,7 @@ test('petugas cannot reduce total below borrowed count, exceed available limit, 
         'id_anggota' => 'T14-MHS-01',
         'status' => 'menunggu',
     ]);
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->delete("/petugas/koleksi/{$queued->id_buku}")
         ->assertSessionHasErrors('hapus');
     expect(Koleksi::query()->find($queued->id_buku))->not->toBeNull();
@@ -420,7 +421,7 @@ test('petugas cannot reduce total below borrowed count, exceed available limit, 
     ]);
     $this->createdBukuIds[] = $clean->id_buku;
 
-    $this->actingAs($petugas, 'internal')
+    $this->actingAs($petugas, 'web')
         ->delete("/petugas/koleksi/{$clean->id_buku}")
         ->assertRedirect('/petugas/koleksi');
 

@@ -104,13 +104,16 @@ final class LayananPindaiQrService
     {
         $hariIni = $sekarang->setTimezone($this->kebijakan->zonaWaktu)->startOfDay();
         $adalahDosen = $anggota->jenis_anggota === 'dosen';
+        $bolehPinjam = $anggota->bolehMeminjam();
         $akhirSemester = $adalahDosen ? $this->resolveAkhirSemesterUji($hariIni) : null;
 
-        $jatuhTempo = $this->kalender->hitungJatuhTempo(
-            $anggota->jenis_anggota,
-            $hariIni,
-            $akhirSemester,
-        );
+        $jatuhTempo = $bolehPinjam
+            ? $this->kalender->hitungJatuhTempo(
+                $anggota->jenis_anggota,
+                $hariIni,
+                $akhirSemester,
+            )
+            : $hariIni;
 
         $pinjamanAktif = $this->countPinjamanAktif($anggota->id_anggota);
         $tunggakan = $this->sumTunggakanPositif($anggota->id_anggota);
@@ -121,10 +124,12 @@ final class LayananPindaiQrService
             'tanggal_pinjam' => $hariIni->toDateString(),
             'tanggal_pinjam_label' => $this->formatTanggalId($hariIni),
             'tanggal_kembali_rencana' => $jatuhTempo->toDateString(),
-            'tanggal_kembali_label' => $this->formatTanggalId($jatuhTempo),
-            'durasi_label' => $adalahDosen
-                ? 'Hingga akhir semester (simulasi D04)'
-                : $this->kebijakan->durasiPinjamMahasiswaHari.' hari kalender',
+            'tanggal_kembali_label' => $bolehPinjam ? $this->formatTanggalId($jatuhTempo) : '—',
+            'durasi_label' => ! $bolehPinjam
+                ? 'Pegawai belum memiliki kebijakan peminjaman otomatis'
+                : ($adalahDosen
+                    ? 'Hingga akhir semester (simulasi D04)'
+                    : $this->kebijakan->durasiPinjamMahasiswaHari.' hari kalender'),
             'kuota_maks' => $kuotaMaks,
             'pinjaman_aktif' => $pinjamanAktif,
             'sisa_kuota' => max(0, $kuotaMaks - $pinjamanAktif),

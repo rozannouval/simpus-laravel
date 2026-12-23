@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Models\Anggota;
-use App\Models\PenggunaInternal;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -38,32 +37,27 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $anggota = $request->user('web');
-        $internal = $request->user('internal');
+        $isAnggota = $anggota instanceof Anggota;
 
         return [
             ...parent::share($request),
             'name' => config('app.name'),
             'auth' => [
-                'user' => $anggota instanceof Anggota ? [
+                'user' => $isAnggota ? [
                     'id_anggota' => $anggota->id_anggota,
                     'nim_nip' => $anggota->nim_nip,
                     'nama_lengkap' => $anggota->nama_lengkap,
                     'jenis_anggota' => $anggota->jenis_anggota,
+                    'role' => $anggota->role ?: 'anggota',
                     'status_aktif' => $anggota->isAktif(),
                     'permissions' => [
-                        'can_borrow' => $anggota->isAktif(),
-                        'is_staff' => false,
-                    ],
-                ] : null,
-                'internal' => $internal instanceof PenggunaInternal ? [
-                    'id_pengguna' => $internal->id_pengguna,
-                    'nip' => $internal->nip,
-                    'nama_lengkap' => $internal->nama_lengkap,
-                    'role' => $internal->role,
-                    'status_aktif' => $internal->isAktif(),
-                    'permissions' => [
-                        'can_import_anggota' => $internal->isAktif() && $internal->isPetugas(),
-                        'is_read_only' => $internal->isPimpinan(),
+                        'can_borrow' => $anggota->bolehMeminjam(),
+                        'is_staff' => $anggota->isPetugas(),
+                        'is_petugas' => $anggota->isAktif() && $anggota->isPetugas(),
+                        'is_pimpinan' => $anggota->isAktif() && $anggota->isPimpinan(),
+                        'is_internal' => $anggota->isAktif() && $anggota->isInternal(),
+                        'can_import_anggota' => $anggota->isAktif() && $anggota->isPetugas(),
+                        'is_read_only' => $anggota->isPimpinan(),
                     ],
                 ] : null,
             ],

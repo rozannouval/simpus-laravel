@@ -3,7 +3,6 @@
 namespace App\Http\Middleware;
 
 use App\Models\Anggota;
-use App\Models\PenggunaInternal;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -12,35 +11,33 @@ use Symfony\Component\HttpFoundation\Response;
 class EnsurePenggunaInternalAktif
 {
     /**
-     * Ensure the authenticated internal user is active and isolate member sessions.
+     * Ensure the authenticated user is active and holds an internal role (petugas/pimpinan).
      *
      * @param  Closure(Request): (Response)  $next
      */
     public function handle(Request $request, Closure $next): Response
     {
-        $internal = $request->user('internal');
+        $user = $request->user('web');
 
-        if ($internal instanceof PenggunaInternal) {
-            if (! $internal->isAktif()) {
-                Auth::guard('internal')->logout();
-
-                $request->session()->invalidate();
-                $request->session()->regenerateToken();
-
-                return redirect()->route('login')->withErrors([
-                    'nim_nip' => 'Akun tidak aktif atau sesi telah dicabut.',
-                ]);
-            }
-
-            Auth::shouldUse('internal');
-
-            return $next($request);
+        if (! $user instanceof Anggota) {
+            return redirect()->route('login');
         }
 
-        if ($request->user('web') instanceof Anggota) {
+        if (! $user->isAktif()) {
+            Auth::guard('web')->logout();
+
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+
+            return redirect()->route('login')->withErrors([
+                'nim_nip' => 'Akun tidak aktif atau sesi telah dicabut.',
+            ]);
+        }
+
+        if (! $user->isInternal()) {
             abort(403, 'Akses khusus petugas atau pimpinan perpustakaan.');
         }
 
-        return redirect()->route('login');
+        return $next($request);
     }
 }

@@ -27,6 +27,7 @@ class ProfileController extends Controller
                 'email' => $anggota->email,
                 'no_telepon' => $anggota->no_telepon,
                 'jenis_anggota' => $anggota->jenis_anggota,
+                'role' => $anggota->role ?: 'anggota',
                 'jurusan_prodi' => $anggota->jurusan_prodi,
                 'status_aktif' => $anggota->isAktif(),
                 'tanggal_daftar' => $anggota->tanggal_daftar?->toDateString(),

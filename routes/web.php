@@ -11,17 +11,20 @@ use App\Http\Controllers\PindaiController;
 use App\Http\Controllers\PinjamanSayaController;
 use App\Http\Middleware\EnsureAnggotaAktif;
 use App\Http\Middleware\EnsurePenggunaInternalAktif;
+use App\Models\Anggota;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    if (Auth::guard('internal')->check()) {
-        return redirect()->route('internal.dashboard');
+    $user = Auth::guard('web')->user();
+
+    if ($user instanceof Anggota && $user->isAktif()) {
+        return $user->isInternal()
+            ? redirect()->route('internal.dashboard')
+            : redirect()->route('dashboard');
     }
 
-    return Auth::guard('web')->check()
-        ? redirect()->route('dashboard')
-        : redirect()->route('login');
+    return redirect()->route('login');
 })->name('home');
 
 Route::get('login', [UnifiedAuthController::class, 'create'])->name('login');
@@ -43,6 +46,7 @@ Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
 
     Route::prefix('pindai')
         ->name('pindai.')
+        ->middleware('can:pinjam-buku')
         ->group(function () {
             Route::get('/', [PindaiController::class, 'index'])->name('index');
             Route::post('cari', [PindaiController::class, 'cari'])->name('cari');
@@ -52,6 +56,7 @@ Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
 
     Route::prefix('pinjaman')
         ->name('pinjaman.')
+        ->middleware('can:pinjam-buku')
         ->group(function () {
             Route::get('/', [PinjamanSayaController::class, 'index'])->name('index');
             Route::get('{idTransaksi}', [PinjamanSayaController::class, 'show'])

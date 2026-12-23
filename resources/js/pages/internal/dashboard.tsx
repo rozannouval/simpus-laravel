@@ -148,7 +148,7 @@ export default function InternalDashboard({
     koleksiRingkas,
 }: Props) {
     const { auth } = usePage().props;
-    const isReadOnly = Boolean(auth.internal?.permissions.is_read_only);
+    const isReadOnly = Boolean(auth.user?.permissions.is_read_only);
     const [scanOpen, setScanOpen] = useState(false);
     const [memberLookup, setMemberLookup] = useState('');
 

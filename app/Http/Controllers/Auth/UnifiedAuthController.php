@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Anggota;
 use App\Models\AuditLog;
-use App\Models\PenggunaInternal;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -22,12 +21,12 @@ class UnifiedAuthController extends Controller
 
     public function create(Request $request): Response|RedirectResponse
     {
-        if (Auth::guard('internal')->check()) {
-            return redirect()->route('internal.dashboard');
-        }
+        $user = Auth::guard('web')->user();
 
-        if (Auth::guard('web')->check()) {
-            return redirect()->route('dashboard');
+        if ($user instanceof Anggota && $user->isAktif()) {
+            return $user->isInternal()
+                ? redirect()->route('internal.dashboard')
+                : redirect()->route('dashboard');
         }
 
         return Inertia::render('auth/login', [
@@ -53,84 +52,44 @@ class UnifiedAuthController extends Controller
         $anggota = Schema::hasTable('anggota')
             ? Anggota::query()->where('nim_nip', $identifier)->first()
             : null;
-        $internal = Schema::hasTable('pengguna_internal')
-            ? PenggunaInternal::query()->where('nip', $identifier)->first()
-            : null;
 
-        $anggotaValid = $anggota !== null
+        $valid = $anggota instanceof Anggota
             && $anggota->isAktif()
             && $anggota->password_hash !== null
             && $anggota->password_hash !== ''
             && Hash::check($password, $anggota->password_hash);
 
-        $internalValid = $internal !== null
-            && $internal->isAktif()
-            && $internal->password_hash !== ''
-            && Hash::check($password, $internal->password_hash);
-
-        // Fail closed when both tables match the same identifier & password
-        if ($anggotaValid && $internalValid) {
-            Auth::guard('web')->logout();
-            Auth::guard('internal')->logout();
-
-            if (Schema::hasTable('audit_log')) {
-                AuditLog::query()->create([
-                    'aksi' => 'login_ambigu_ditolak',
-                    'deskripsi' => 'Percobaan login ditolak karena kecocokan ganda antar tabel identitas.',
-                    'timestamp' => Carbon::now('Asia/Jakarta'),
-                    'ip_address' => $request->ip(),
-                ]);
-            }
-
+        if (! $valid) {
             throw ValidationException::withMessages([
                 'nim_nip' => self::GENERIC_ERROR,
             ]);
         }
 
-        if ($internalValid) {
-            if (Auth::guard('web')->check()) {
-                Auth::guard('web')->logout();
-            }
+        Auth::guard('web')->login($anggota, false);
+        $request->session()->regenerate();
 
-            Auth::guard('internal')->login($internal, false);
-            $request->session()->regenerate();
-
-            if (Schema::hasTable('audit_log')) {
-                AuditLog::query()->create([
-                    'id_pengguna_internal' => $internal->id_pengguna,
-                    'aksi' => 'login_internal',
-                    'deskripsi' => 'Login internal sebagai '.$internal->role,
-                    'timestamp' => Carbon::now('Asia/Jakarta'),
-                    'ip_address' => $request->ip(),
-                ]);
-            }
-
-            return redirect()->route('internal.dashboard');
+        if ($anggota->isInternal() && Schema::hasTable('audit_log')) {
+            AuditLog::query()->create([
+                'id_anggota' => $anggota->id_anggota,
+                'aksi' => 'login_internal',
+                'deskripsi' => 'Login internal sebagai '.$anggota->role,
+                'timestamp' => Carbon::now('Asia/Jakarta'),
+                'ip_address' => $request->ip(),
+            ]);
         }
 
-        if ($anggotaValid) {
-            if (Auth::guard('internal')->check()) {
-                Auth::guard('internal')->logout();
-            }
-
-            Auth::guard('web')->login($anggota, false);
-            $request->session()->regenerate();
-
-            return redirect()->route('dashboard');
-        }
-
-        throw ValidationException::withMessages([
-            'nim_nip' => self::GENERIC_ERROR,
-        ]);
+        return $anggota->isInternal()
+            ? redirect()->route('internal.dashboard')
+            : redirect()->route('dashboard');
     }
 
     public function destroy(Request $request): RedirectResponse
     {
-        $internal = $request->user('internal');
+        $user = $request->user('web');
 
-        if ($internal instanceof PenggunaInternal && Schema::hasTable('audit_log')) {
+        if ($user instanceof Anggota && $user->isInternal() && Schema::hasTable('audit_log')) {
             AuditLog::query()->create([
-                'id_pengguna_internal' => $internal->id_pengguna,
+                'id_anggota' => $user->id_anggota,
                 'aksi' => 'logout_internal',
                 'deskripsi' => 'Logout internal',
                 'timestamp' => Carbon::now('Asia/Jakarta'),
@@ -139,7 +98,6 @@ class UnifiedAuthController extends Controller
         }
 
         Auth::guard('web')->logout();
-        Auth::guard('internal')->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

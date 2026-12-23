@@ -234,8 +234,8 @@ export default function InternalSidebarLayout({
     breadcrumbs?: BreadcrumbItem[];
 }) {
     const { auth, sidebarOpen } = usePage().props;
-    const isPetugas = Boolean(auth.internal?.permissions.can_import_anggota);
-    const internal = auth.internal;
+    const isPetugas = Boolean(auth.user?.permissions.can_import_anggota);
+    const currentUser = auth.user;
 
     const [helpOpen, setHelpOpen] = useState(false);
     const [quickSearch, setQuickSearch] = useState('');
@@ -353,7 +353,7 @@ export default function InternalSidebarLayout({
                                 </span>
                             </div>
 
-                            {internal && (
+                            {currentUser && (
                                 <div className="flex items-center md:hidden">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
@@ -364,8 +364,12 @@ export default function InternalSidebarLayout({
                                                 className="inline-flex size-11 items-center justify-center rounded-full transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 <PastelAvatar
-                                                    name={internal.nama_lengkap}
-                                                    seed={internal.id_pengguna}
+                                                    name={
+                                                        currentUser.nama_lengkap
+                                                    }
+                                                    seed={
+                                                        currentUser.id_anggota
+                                                    }
                                                     size="sm"
                                                 />
                                             </button>
@@ -377,7 +381,7 @@ export default function InternalSidebarLayout({
                                             sideOffset={8}
                                         >
                                             <InternalUserMenuContent
-                                                internal={internal}
+                                                user={currentUser}
                                             />
                                         </DropdownMenuContent>
                                     </DropdownMenu>
@@ -422,7 +426,7 @@ export default function InternalSidebarLayout({
                                 )}
                             </div>
 
-                            {internal && (
+                            {currentUser && (
                                 <div className="hidden shrink-0 items-center md:flex">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
@@ -432,12 +436,16 @@ export default function InternalSidebarLayout({
                                                 className="inline-flex h-[44px] items-center gap-2.5 rounded-full py-1 pr-3 pl-1 transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                             >
                                                 <PastelAvatar
-                                                    name={internal.nama_lengkap}
-                                                    seed={internal.id_pengguna}
+                                                    name={
+                                                        currentUser.nama_lengkap
+                                                    }
+                                                    seed={
+                                                        currentUser.id_anggota
+                                                    }
                                                     size="md"
                                                 />
                                                 <span className="max-w-[200px] truncate text-[15px] font-bold tracking-[-0.02em] text-foreground">
-                                                    {internal.nama_lengkap}
+                                                    {currentUser.nama_lengkap}
                                                 </span>
                                                 <ChevronDown
                                                     className="size-4 shrink-0 text-muted-foreground"
@@ -452,7 +460,7 @@ export default function InternalSidebarLayout({
                                             sideOffset={8}
                                         >
                                             <InternalUserMenuContent
-                                                internal={internal}
+                                                user={currentUser}
                                             />
                                         </DropdownMenuContent>
                                     </DropdownMenu>

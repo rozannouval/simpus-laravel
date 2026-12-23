@@ -4,20 +4,30 @@ namespace App\Policies;
 
 use App\Models\Anggota;
 use App\Models\Peminjaman;
-use App\Models\PenggunaInternal;
 
 class PeminjamanPolicy
 {
     public function view(mixed $actor, Peminjaman $peminjaman): bool
     {
-        if ($actor instanceof Anggota) {
-            return $actor->isAktif() && $peminjaman->id_anggota === $actor->id_anggota;
+        if (! $actor instanceof Anggota || ! $actor->isAktif()) {
+            return false;
         }
 
-        if ($actor instanceof PenggunaInternal) {
-            return $actor->isAktif() && ($actor->isPetugas() || $actor->isPimpinan());
-        }
+        return $peminjaman->id_anggota === $actor->id_anggota || $actor->isInternal();
+    }
 
-        return false;
+    public function createManual(mixed $actor): bool
+    {
+        return $actor instanceof Anggota && $actor->isAktif() && $actor->isPetugas();
+    }
+
+    public function return(mixed $actor, Peminjaman $peminjaman): bool
+    {
+        return $actor instanceof Anggota && $actor->isAktif() && $actor->isPetugas();
+    }
+
+    public function payFine(mixed $actor, Peminjaman $peminjaman): bool
+    {
+        return $actor instanceof Anggota && $actor->isAktif() && $actor->isPetugas();
     }
 }
