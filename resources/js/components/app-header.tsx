@@ -1,5 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, Home, QrCode, UserRound } from 'lucide-react';
+import { BookOpen, ClipboardList, Home, QrCode } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as katalogIndex } from '@/routes/katalog';
 import { index as pindaiIndex } from '@/routes/pindai';
-import { edit as profileEdit } from '@/routes/profile';
+import { index as pinjamanIndex } from '@/routes/pinjaman';
 import type { BreadcrumbItem, NavItem } from '@/types';
 
 type Props = {
@@ -38,6 +38,11 @@ const desktopNavItems: NavItem[] = [
         href: pindaiIndex(),
         icon: QrCode,
     },
+    {
+        title: 'Pinjaman',
+        href: pinjamanIndex(),
+        icon: ClipboardList,
+    },
 ];
 
 const mobileNavItems: NavItem[] = [
@@ -57,9 +62,9 @@ const mobileNavItems: NavItem[] = [
         icon: QrCode,
     },
     {
-        title: 'Akun',
-        href: profileEdit(),
-        icon: UserRound,
+        title: 'Pinjaman',
+        href: pinjamanIndex(),
+        icon: ClipboardList,
     },
 ];
 

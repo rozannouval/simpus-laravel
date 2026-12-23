@@ -13,6 +13,10 @@ import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as katalogIndex } from '@/routes/katalog';
 import { index as pindaiIndex } from '@/routes/pindai';
+import {
+    index as pinjamanIndex,
+    show as pinjamanShow,
+} from '@/routes/pinjaman';
 import type {
     DashboardRingkasan,
     KategoriRingkasanItem,
@@ -149,22 +153,72 @@ export default function Dashboard({
                     </Alert>
                 )}
 
+                {(ringkasan.denda_belum_bayar > 0 ||
+                    ringkasan.antrean_aktif_count > 0) && (
+                    <div className="flex flex-wrap gap-2">
+                        {ringkasan.denda_belum_bayar > 0 && (
+                            <Link
+                                href={pinjamanIndex.url({
+                                    query: { tab: 'denda' },
+                                })}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-status-danger-border bg-status-danger-bg px-3.5 py-1.5 text-xs font-semibold text-status-danger-fg hover:opacity-90"
+                            >
+                                Lihat tagihan denda (Rp
+                                {ringkasan.denda_belum_bayar.toLocaleString(
+                                    'id-ID',
+                                )}
+                                )
+                                <ArrowRight
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
+                            </Link>
+                        )}
+                        {ringkasan.antrean_aktif_count > 0 && (
+                            <Link
+                                href={pinjamanIndex.url({
+                                    query: { tab: 'antrean' },
+                                })}
+                                className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3.5 py-1.5 text-xs font-semibold text-foreground hover:bg-muted"
+                            >
+                                {ringkasan.antrean_aktif_count} antrean aktif
+                                <ArrowRight
+                                    className="size-3.5"
+                                    aria-hidden="true"
+                                />
+                            </Link>
+                        )}
+                    </div>
+                )}
+
                 <section
                     aria-labelledby="heading-sedang-dipinjam"
                     className="flex flex-col gap-3"
                 >
                     <div className="flex items-baseline justify-between gap-2">
-                        <h2
-                            id="heading-sedang-dipinjam"
-                            className="font-display text-xl font-semibold text-foreground"
+                        <div className="flex items-baseline gap-2">
+                            <h2
+                                id="heading-sedang-dipinjam"
+                                className="font-display text-xl font-semibold text-foreground"
+                            >
+                                Sedang dipinjam
+                            </h2>
+                            {pinjamanAktif.length > 0 && (
+                                <span className="text-sm text-muted-foreground tabular-nums">
+                                    {pinjamanAktif.length} buku
+                                </span>
+                            )}
+                        </div>
+                        <Link
+                            href={pinjamanIndex()}
+                            className="inline-flex items-center gap-1 rounded text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         >
-                            Sedang dipinjam
-                        </h2>
-                        {pinjamanAktif.length > 0 && (
-                            <span className="text-sm text-muted-foreground tabular-nums">
-                                {pinjamanAktif.length} buku
-                            </span>
-                        )}
+                            Pinjaman saya
+                            <ArrowRight
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
+                        </Link>
                     </div>
 
                     {pinjamanAktif.length === 0 ? (
@@ -185,81 +239,58 @@ export default function Dashboard({
                         </div>
                     ) : (
                         <div className="flex snap-x snap-mandatory [scrollbar-width:none] gap-4 overflow-x-auto pb-1 sm:grid sm:grid-cols-2 sm:overflow-visible lg:grid-cols-3 [&::-webkit-scrollbar]:hidden">
-                            {pinjamanAktif.map((loan) => {
-                                const matchingCatalog = koleksiTerbaru.find(
-                                    (b) => b.id_buku === loan.id_buku,
-                                );
-
-                                return (
-                                    <article
-                                        key={`${loan.id_transaksi}-${loan.id_buku}`}
-                                        className="flex min-w-[280px] snap-start gap-3.5 rounded-xl border border-border bg-card p-3.5 sm:min-w-0"
-                                    >
-                                        <BookCover
-                                            judul={loan.judul}
-                                            pengarang={loan.pengarang}
-                                            jenis={loan.jenis_koleksi}
-                                            coverImage={loan.cover_image}
-                                            size="md"
-                                            hideRackCode
-                                            showUrgentBookmark={
-                                                loan.is_paling_mendesak
-                                            }
-                                        />
-                                        <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
-                                            <div className="flex flex-col gap-0.5">
-                                                <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-foreground">
-                                                    {loan.judul}
-                                                </h3>
-                                                <p className="line-clamp-1 text-sm text-muted-foreground">
-                                                    {loan.pengarang}
-                                                </p>
-                                            </div>
-
-                                            <div className="flex flex-col items-start gap-2">
-                                                <span
-                                                    className={cn(
-                                                        'inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums',
-                                                        loan.sisa_hari < 0
-                                                            ? 'bg-status-danger-bg text-status-danger-fg'
-                                                            : loan.sisa_hari <=
-                                                                3
-                                                              ? 'bg-warning text-warning-foreground'
-                                                              : 'bg-muted text-muted-foreground',
-                                                    )}
-                                                >
-                                                    {loan.kembali_label}
-                                                </span>
-
-                                                {matchingCatalog ? (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setSelectedBook(
-                                                                matchingCatalog,
-                                                            )
-                                                        }
-                                                        className="text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                                    >
-                                                        Lihat rincian
-                                                    </button>
-                                                ) : (
-                                                    <Link
-                                                        href={katalogIndex.url({
-                                                            query: {
-                                                                q: loan.judul,
-                                                            },
-                                                        })}
-                                                        className="text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                                                    >
-                                                        Cari di katalog
-                                                    </Link>
-                                                )}
-                                            </div>
+                            {pinjamanAktif.map((loan) => (
+                                <article
+                                    key={`${loan.id_transaksi}-${loan.id_buku}`}
+                                    className="flex min-w-[280px] snap-start gap-3.5 rounded-xl border border-border bg-card p-3.5 sm:min-w-0"
+                                >
+                                    <BookCover
+                                        judul={loan.judul}
+                                        pengarang={loan.pengarang}
+                                        jenis={loan.jenis_koleksi}
+                                        coverImage={loan.cover_image}
+                                        size="md"
+                                        hideRackCode
+                                        showUrgentBookmark={
+                                            loan.is_paling_mendesak
+                                        }
+                                    />
+                                    <div className="flex min-w-0 flex-1 flex-col justify-between gap-2">
+                                        <div className="flex flex-col gap-0.5">
+                                            <h3 className="line-clamp-2 text-[15px] leading-snug font-semibold text-foreground">
+                                                {loan.judul}
+                                            </h3>
+                                            <p className="line-clamp-1 text-sm text-muted-foreground">
+                                                {loan.pengarang}
+                                            </p>
                                         </div>
-                                    </article>
-                                );
-                            })}
+
+                                        <div className="flex flex-col items-start gap-2">
+                                            <span
+                                                className={cn(
+                                                    'inline-flex rounded-md px-2 py-0.5 text-xs font-medium tabular-nums',
+                                                    loan.sisa_hari < 0
+                                                        ? 'bg-status-danger-bg text-status-danger-fg'
+                                                        : loan.sisa_hari <= 3
+                                                          ? 'bg-warning text-warning-foreground'
+                                                          : 'bg-muted text-muted-foreground',
+                                                )}
+                                            >
+                                                {loan.kembali_label}
+                                            </span>
+
+                                            <Link
+                                                href={pinjamanShow.url(
+                                                    loan.id_transaksi,
+                                                )}
+                                                className="text-xs font-semibold text-primary underline-offset-4 hover:underline focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                            >
+                                                Lihat bukti
+                                            </Link>
+                                        </div>
+                                    </div>
+                                </article>
+                            ))}
                         </div>
                     )}
                 </section>

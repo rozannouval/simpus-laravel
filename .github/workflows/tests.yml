@@ -13,6 +13,28 @@ jobs:
   ci:
     runs-on: ubuntu-latest
 
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: simpus_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      APP_TIMEZONE: Asia/Jakarta
+      DB_TEST_HOST: 127.0.0.1
+      DB_TEST_PORT: '3306'
+      DB_TEST_DATABASE: simpus_test
+      DB_TEST_USERNAME: root
+      DB_TEST_PASSWORD: ''
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,6 +45,8 @@ jobs:
         uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.3'
+          extensions: mbstring, xml, dom, zip, pdo_mysql, sqlite3, pdo_sqlite
+          ini-values: memory_limit=1G
           tools: composer:v2
           coverage: none
 
@@ -31,8 +55,25 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Setup Application
-        run: composer setup
+      - name: Install Dependencies and Prepare Environment
+        run: |
+          composer install --no-interaction --prefer-dist
+          php -r "file_exists('.env') || copy('.env.example', '.env');"
+          php artisan key:generate
+          npm ci
+          npm run build
+
+      - name: Migrate Isolated SiMPus Test Database
+        env:
+          DB_CONNECTION: mysql
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_DATABASE: simpus_test
+          DB_USERNAME: root
+          DB_PASSWORD: ''
+        run: |
+          php -r '$pdo = new PDO("mysql:host=127.0.0.1;port=3306;dbname=simpus_test", "root", ""); $pdo->exec("SET GLOBAL time_zone = '\''+07:00'\''");'
+          php artisan migrate --path=database/migrations/simpus --force
 
       - name: Run CI Checks
         run: composer ci:check

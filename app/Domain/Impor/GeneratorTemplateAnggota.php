@@ -136,9 +136,10 @@ final class GeneratorTemplateAnggota
     {
         $letter = '';
         $num = $index;
+        $alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
         while ($num >= 0) {
-            $letter = chr(($num % 26) + ord('A')).$letter;
+            $letter = $alphabet[$num % 26].$letter;
             $num = intdiv($num, 26) - 1;
         }
 

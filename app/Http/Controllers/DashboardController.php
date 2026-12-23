@@ -52,7 +52,16 @@ class DashboardController extends Controller
                 ->join('peminjaman', 'denda.id_transaksi', '=', 'peminjaman.id_transaksi')
                 ->where('peminjaman.id_anggota', $idAnggota)
                 ->where('denda.status_pembayaran', 'belum_bayar')
+                ->where('denda.nominal_denda', '>', 0)
                 ->sum('denda.nominal_denda');
+        }
+
+        $antreanAktifCount = 0;
+        if ($idAnggota !== null && Schema::hasTable('waiting_list')) {
+            $antreanAktifCount = DB::table('waiting_list')
+                ->where('id_anggota', $idAnggota)
+                ->whereIn('status', ['menunggu', 'tersedia'])
+                ->count();
         }
 
         $perluTindakanPesan = null;
@@ -91,6 +100,7 @@ class DashboardController extends Controller
                 'pinjaman_aktif_count' => count($pinjamanAktif),
                 'terlambat_count' => $terlambatCount,
                 'denda_belum_bayar' => $dendaBelumBayar,
+                'antrean_aktif_count' => $antreanAktifCount,
                 'perlu_tindakan_pesan' => $perluTindakanPesan,
                 'is_demo_env' => $isPreviewLoans || $isDemoCatalog,
             ],
@@ -317,7 +327,7 @@ class DashboardController extends Controller
                         'judul' => (string) $row->judul,
                         'pengarang' => (string) ($row->pengarang ?? 'Anonim'),
                         'jenis_koleksi' => (string) $row->jenis_koleksi,
-                        'cover_image' => $row->cover_image !== null ? (string) $row->cover_image : null,
+                        'cover_image' => Koleksi::resolveCoverUrl($row->cover_image !== null ? (string) $row->cover_image : null),
                         'tanggal_jatuh_tempo' => $dueDate->toDateString(),
                         'kembali_label' => $this->formatDueLabel($dueDate, $diffDays),
                         'sisa_hari' => $diffDays,
@@ -326,9 +336,12 @@ class DashboardController extends Controller
                     ];
                 })->all());
             }
+
+            // When real peminjaman table exists, return honest empty state instead of fake PRV-* loans
+            return [];
         }
 
-        // Only populate preview loans in local environment so automated tests stay pure
+        // Only populate preview loans in local environment when peminjaman table is absent
         if (app()->environment('local') && count($catalog) >= 2) {
             $isPreviewLoans = true;
             $borrowable = array_values(array_filter(

@@ -67,9 +67,26 @@ export type PindaiPratinjauResponse =
           ringkasan_aturan: RingkasanAturanPinjam;
           siap_konfirmasi: boolean;
           catatan_tahap: string;
+          konfirmasi_token: string;
+          id_transaksi_pratinjau: string;
       }
     | {
           ok: false;
+          alasan: string[];
+          ringkasan_aturan?: RingkasanAturanPinjam;
+      };
+
+export type PindaiKonfirmasiResponse =
+    | {
+          ok: true;
+          idempotent: boolean;
+          id_transaksi: string;
+          bukti_url: string;
+          jumlah_buku: number;
+      }
+    | {
+          ok: false;
+          kode_kesalahan: string;
           alasan: string[];
           ringkasan_aturan?: RingkasanAturanPinjam;
       };

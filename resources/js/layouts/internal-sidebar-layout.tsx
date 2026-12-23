@@ -385,12 +385,45 @@ export default function InternalSidebarLayout({
                             )}
 
                             {/* Desktop Header */}
-                            <div className="hidden min-w-0 items-center gap-2 md:flex">
+                            <div className="hidden min-w-0 flex-1 items-center gap-3 md:flex">
                                 <SidebarTrigger
                                     aria-label="Lipat atau buka navigasi samping"
-                                    className="size-9 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
+                                    className="size-9 shrink-0 rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
                                 />
-                                {internal && (
+                                {isPetugas && (
+                                    <form
+                                        onSubmit={handleQuickSearchSubmit}
+                                        className="relative flex w-60 items-center lg:w-[280px]"
+                                        role="search"
+                                    >
+                                        <Search
+                                            className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
+                                            aria-hidden="true"
+                                        />
+                                        <input
+                                            ref={quickInputRef}
+                                            type="search"
+                                            value={quickSearch}
+                                            onChange={(e) =>
+                                                setQuickSearch(e.target.value)
+                                            }
+                                            placeholder="Cari di SiMPus"
+                                            aria-label="Cari anggota di SiMPus"
+                                            autoComplete="off"
+                                            className="h-[38px] w-full rounded-full bg-background pr-9 pl-10 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+                                        />
+                                        <kbd
+                                            aria-hidden="true"
+                                            className="pointer-events-none absolute right-3.5 text-[12px] font-medium text-muted-foreground"
+                                        >
+                                            /
+                                        </kbd>
+                                    </form>
+                                )}
+                            </div>
+
+                            {internal && (
+                                <div className="hidden shrink-0 items-center md:flex">
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild>
                                             <button
@@ -414,7 +447,7 @@ export default function InternalSidebarLayout({
                                         </DropdownMenuTrigger>
                                         <DropdownMenuContent
                                             className="internal-shell w-64 rounded-[18px] border border-border p-1.5 shadow-lg"
-                                            align="start"
+                                            align="end"
                                             side="bottom"
                                             sideOffset={8}
                                         >
@@ -423,38 +456,7 @@ export default function InternalSidebarLayout({
                                             />
                                         </DropdownMenuContent>
                                     </DropdownMenu>
-                                )}
-                            </div>
-
-                            {isPetugas && (
-                                <form
-                                    onSubmit={handleQuickSearchSubmit}
-                                    className="relative hidden w-60 items-center md:flex lg:w-[250px]"
-                                    role="search"
-                                >
-                                    <Search
-                                        className="pointer-events-none absolute left-3.5 size-4 text-muted-foreground"
-                                        aria-hidden="true"
-                                    />
-                                    <input
-                                        ref={quickInputRef}
-                                        type="search"
-                                        value={quickSearch}
-                                        onChange={(e) =>
-                                            setQuickSearch(e.target.value)
-                                        }
-                                        placeholder="Cari di SiMPus"
-                                        aria-label="Cari anggota di SiMPus"
-                                        autoComplete="off"
-                                        className="h-[38px] w-full rounded-full bg-background pr-9 pl-10 text-[13px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
-                                    />
-                                    <kbd
-                                        aria-hidden="true"
-                                        className="pointer-events-none absolute right-3.5 text-[12px] font-medium text-muted-foreground"
-                                    >
-                                        /
-                                    </kbd>
-                                </form>
+                                </div>
                             )}
                         </div>
                     </header>

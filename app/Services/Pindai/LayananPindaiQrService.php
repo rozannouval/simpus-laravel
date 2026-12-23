@@ -304,7 +304,7 @@ final class LayananPindaiQrService
             'items' => array_map(fn (Koleksi $row): array => $this->mapBuku($row), $orderedBooks),
             'ringkasan_aturan' => $ringkasan,
             'siap_konfirmasi' => true,
-            'catatan_tahap' => 'Pratinjau terverifikasi server tanpa mengubah stok atau transaksi. Penyimpanan transaksi final diaktifkan pada tahap sirkulasi berikutnya.',
+            'catatan_tahap' => 'Pratinjau terverifikasi server tanpa mengubah stok atau transaksi. Tekan Konfirmasi pinjam untuk menyimpan transaksi secara atomik.',
         ];
     }
 

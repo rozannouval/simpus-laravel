@@ -1,4 +1,4 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowRight,
@@ -43,11 +43,14 @@ import { index as katalogIndex, show as katalogShow } from '@/routes/katalog';
 import {
     cari as pindaiCari,
     index as pindaiIndex,
+    konfirmasi as pindaiKonfirmasi,
     pratinjau as pindaiPratinjau,
 } from '@/routes/pindai';
+import { index as pinjamanIndex } from '@/routes/pinjaman';
 import type {
     PindaiBukuItem,
     PindaiCariResponse,
+    PindaiKonfirmasiResponse,
     PindaiPratinjauResponse,
     RingkasanAturanPinjam,
     StatusKelayakanPindai,
@@ -73,6 +76,77 @@ type FeedbackNotice = {
     title: string;
     message: string;
 };
+
+type PendingKonfirmasi = {
+    konfirmasi_token: string;
+    id_transaksi: string;
+    buku_ids: number[];
+    created_at: number;
+};
+
+const PENDING_KONFIRMASI_KEY = 'simpus_pending_konfirmasi';
+const PENDING_TTL_MS = 15 * 60 * 1000;
+
+function readPendingKonfirmasi(): PendingKonfirmasi | null {
+    if (typeof window === 'undefined') {
+        return null;
+    }
+    try {
+        const raw = window.sessionStorage.getItem(PENDING_KONFIRMASI_KEY);
+        if (!raw) {
+            return null;
+        }
+        const parsed = JSON.parse(raw) as Partial<PendingKonfirmasi>;
+        if (
+            typeof parsed.konfirmasi_token !== 'string' ||
+            typeof parsed.id_transaksi !== 'string' ||
+            !Array.isArray(parsed.buku_ids) ||
+            typeof parsed.created_at !== 'number'
+        ) {
+            window.sessionStorage.removeItem(PENDING_KONFIRMASI_KEY);
+            return null;
+        }
+        if (Date.now() - parsed.created_at > PENDING_TTL_MS) {
+            window.sessionStorage.removeItem(PENDING_KONFIRMASI_KEY);
+            return null;
+        }
+        return {
+            konfirmasi_token: parsed.konfirmasi_token,
+            id_transaksi: parsed.id_transaksi,
+            buku_ids: parsed.buku_ids.filter(
+                (id): id is number => typeof id === 'number' && id > 0,
+            ),
+            created_at: parsed.created_at,
+        };
+    } catch {
+        return null;
+    }
+}
+
+function savePendingKonfirmasi(pending: PendingKonfirmasi): void {
+    if (typeof window === 'undefined') {
+        return;
+    }
+    try {
+        window.sessionStorage.setItem(
+            PENDING_KONFIRMASI_KEY,
+            JSON.stringify(pending),
+        );
+    } catch {
+        // ignore storage quota errors
+    }
+}
+
+function clearPendingKonfirmasi(): void {
+    if (typeof window === 'undefined') {
+        return;
+    }
+    try {
+        window.sessionStorage.removeItem(PENDING_KONFIRMASI_KEY);
+    } catch {
+        // ignore storage errors
+    }
+}
 
 const currencyFormatter = new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -107,6 +181,9 @@ export default function PindaiIndex({ ringkasanAturan }: Props) {
     const [scanResult, setScanResult] = useState<ScanLookupResult | null>(null);
     const [cart, setCart] = useState<PindaiBukuItem[]>([]);
     const [previewLoading, setPreviewLoading] = useState(false);
+    const [confirmLoading, setConfirmLoading] = useState(false);
+    const [pendingRecovery, setPendingRecovery] =
+        useState<PendingKonfirmasi | null>(null);
     const [previewResult, setPreviewResult] = useState<Extract<
         PindaiPratinjauResponse,
         { ok: true }
@@ -123,6 +200,13 @@ export default function PindaiIndex({ ringkasanAturan }: Props) {
     useEffect(() => {
         cartRef.current = cart;
     }, [cart]);
+
+    useEffect(() => {
+        const stored = readPendingKonfirmasi();
+        if (stored) {
+            setPendingRecovery(stored);
+        }
+    }, []);
 
     const stopScanner = useCallback((nextState: CameraState = 'idle') => {
         if (scannerHandleRef.current) {
@@ -351,6 +435,8 @@ export default function PindaiIndex({ ringkasanAturan }: Props) {
     const handleCancelAll = () => {
         stopScanner('idle');
         deduplicatorRef.current.reset();
+        clearPendingKonfirmasi();
+        setPendingRecovery(null);
         setCart([]);
         setScanResult(null);
         setFeedback(null);
@@ -358,6 +444,96 @@ export default function PindaiIndex({ ringkasanAturan }: Props) {
         setManualCode('');
         setPreviewResult(null);
         setPreviewErrors([]);
+    };
+
+    const submitConfirmation = async (pending: PendingKonfirmasi) => {
+        if (confirmLoading) {
+            return;
+        }
+
+        stopScanner('idle');
+        setConfirmLoading(true);
+        setPreviewErrors([]);
+        savePendingKonfirmasi(pending);
+        setPendingRecovery(pending);
+
+        try {
+            const response = await fetch(pindaiKonfirmasi.url(), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: {
+                    Accept: 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': getXsrfToken(),
+                },
+                body: JSON.stringify({
+                    konfirmasi_token: pending.konfirmasi_token,
+                    buku_ids: pending.buku_ids,
+                }),
+            });
+
+            const payload = (await response.json()) as PindaiKonfirmasiResponse;
+            if (!mountedRef.current) {
+                return;
+            }
+
+            if (response.ok && payload.ok) {
+                clearPendingKonfirmasi();
+                setPendingRecovery(null);
+                setCart([]);
+                setPreviewResult(null);
+                router.visit(payload.bukti_url);
+                return;
+            }
+
+            clearPendingKonfirmasi();
+            setPendingRecovery(null);
+            if (!payload.ok && payload.ringkasan_aturan) {
+                setAturan(payload.ringkasan_aturan);
+            }
+            setPreviewResult(null);
+            setPreviewErrors(
+                !payload.ok && payload.alasan && payload.alasan.length > 0
+                    ? payload.alasan
+                    : [
+                          'Konfirmasi pinjaman tidak dapat diproses. Silakan periksa pratinjau kembali.',
+                      ],
+            );
+        } catch {
+            if (mountedRef.current) {
+                setPendingRecovery(pending);
+                setPreviewErrors([]);
+            }
+        } finally {
+            if (mountedRef.current) {
+                setConfirmLoading(false);
+            }
+        }
+    };
+
+    const handleConfirmBorrow = () => {
+        if (!previewResult || !previewResult.konfirmasi_token) {
+            return;
+        }
+        const pending: PendingKonfirmasi = {
+            konfirmasi_token: previewResult.konfirmasi_token,
+            id_transaksi: previewResult.id_transaksi_pratinjau,
+            buku_ids: previewResult.items.map((item) => item.id_buku),
+            created_at: Date.now(),
+        };
+        void submitConfirmation(pending);
+    };
+
+    const handleRetryPending = () => {
+        if (!pendingRecovery) {
+            return;
+        }
+        void submitConfirmation(pendingRecovery);
+    };
+
+    const handleDismissPending = () => {
+        clearPendingKonfirmasi();
+        setPendingRecovery(null);
     };
 
     const handleVerifyPreview = async () => {
@@ -972,6 +1148,54 @@ export default function PindaiIndex({ ringkasanAturan }: Props) {
                                 </Alert>
                             )}
 
+                            {pendingRecovery && !confirmLoading && (
+                                <Alert className="border-status-warning-border bg-warning text-warning-foreground">
+                                    <AlertTriangle aria-hidden="true" />
+                                    <AlertTitle>Pemulihan koneksi</AlertTitle>
+                                    <AlertDescription className="flex flex-col gap-2 text-current">
+                                        <span>
+                                            Konfirmasi transaksi{' '}
+                                            <strong className="tabular-nums">
+                                                {pendingRecovery.id_transaksi}
+                                            </strong>{' '}
+                                            mungkin belum selesai karena respons
+                                            terputus. Mengirim ulang dengan
+                                            token yang sama aman dan tidak akan
+                                            menggandakan pinjaman.
+                                        </span>
+                                        <div className="flex flex-wrap gap-2 pt-1">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                onClick={handleRetryPending}
+                                                className="font-semibold"
+                                            >
+                                                Coba kirim ulang konfirmasi
+                                                (aman)
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                asChild
+                                            >
+                                                <Link href={pinjamanIndex()}>
+                                                    Periksa Pinjaman Saya
+                                                </Link>
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="ghost"
+                                                onClick={handleDismissPending}
+                                            >
+                                                Abaikan
+                                            </Button>
+                                        </div>
+                                    </AlertDescription>
+                                </Alert>
+                            )}
+
                             {previewResult && (
                                 <Alert className="border-status-available-border bg-status-available-bg text-status-available-fg">
                                     <CheckCircle2 aria-hidden="true" />
@@ -986,24 +1210,44 @@ export default function PindaiIndex({ ringkasanAturan }: Props) {
                             )}
 
                             <div className="flex flex-col gap-2">
-                                <Button
-                                    type="button"
-                                    disabled={
-                                        cart.length === 0 || previewLoading
-                                    }
-                                    onClick={() => void handleVerifyPreview()}
-                                    className="min-h-11 w-full font-semibold"
-                                >
-                                    {previewLoading ? (
-                                        <Spinner className="size-4" />
-                                    ) : null}
-                                    Periksa pratinjau ({cart.length} buku)
-                                </Button>
+                                {previewResult ? (
+                                    <Button
+                                        type="button"
+                                        disabled={confirmLoading}
+                                        onClick={handleConfirmBorrow}
+                                        className="min-h-11 w-full font-semibold"
+                                    >
+                                        {confirmLoading ? (
+                                            <Spinner className="size-4" />
+                                        ) : null}
+                                        Konfirmasi pinjam (
+                                        {previewResult.jumlah_buku} buku)
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        disabled={
+                                            cart.length === 0 ||
+                                            previewLoading ||
+                                            confirmLoading
+                                        }
+                                        onClick={() =>
+                                            void handleVerifyPreview()
+                                        }
+                                        className="min-h-11 w-full font-semibold"
+                                    >
+                                        {previewLoading ? (
+                                            <Spinner className="size-4" />
+                                        ) : null}
+                                        Periksa pratinjau ({cart.length} buku)
+                                    </Button>
+                                )}
 
                                 <div className="grid grid-cols-2 gap-2">
                                     <Button
                                         type="button"
                                         variant="outline"
+                                        disabled={confirmLoading}
                                         onClick={() => void startCamera()}
                                         className="min-h-10"
                                     >
@@ -1018,10 +1262,12 @@ export default function PindaiIndex({ ringkasanAturan }: Props) {
                                         variant="ghost"
                                         onClick={handleCancelAll}
                                         disabled={
-                                            cart.length === 0 &&
-                                            !scanResult &&
-                                            !feedback &&
-                                            cameraState === 'idle'
+                                            confirmLoading ||
+                                            (cart.length === 0 &&
+                                                !scanResult &&
+                                                !feedback &&
+                                                !pendingRecovery &&
+                                                cameraState === 'idle')
                                         }
                                         className="min-h-10"
                                     >

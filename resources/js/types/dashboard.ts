@@ -24,6 +24,7 @@ export type DashboardRingkasan = {
     pinjaman_aktif_count: number;
     terlambat_count: number;
     denda_belum_bayar: number;
+    antrean_aktif_count: number;
     perlu_tindakan_pesan: string | null;
     is_demo_env: boolean;
 };

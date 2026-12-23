@@ -70,6 +70,12 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            'PLAN.md',
+            'SIMPUS-REDESIGN.md',
+            'SPEC.md',
+            'USULAN-DATABASE.md',
+            'SiMPus-UI/**',
+            'skills-lock.json',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],

@@ -8,6 +8,7 @@ use App\Http\Controllers\Petugas\AnggotaController;
 use App\Http\Controllers\Petugas\ImporAnggotaController;
 use App\Http\Controllers\Petugas\KoleksiController;
 use App\Http\Controllers\PindaiController;
+use App\Http\Controllers\PinjamanSayaController;
 use App\Http\Middleware\EnsureAnggotaAktif;
 use App\Http\Middleware\EnsurePenggunaInternalAktif;
 use Illuminate\Support\Facades\Auth;
@@ -46,6 +47,16 @@ Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
             Route::get('/', [PindaiController::class, 'index'])->name('index');
             Route::post('cari', [PindaiController::class, 'cari'])->name('cari');
             Route::post('pratinjau', [PindaiController::class, 'pratinjau'])->name('pratinjau');
+            Route::post('konfirmasi', [PindaiController::class, 'konfirmasi'])->name('konfirmasi');
+        });
+
+    Route::prefix('pinjaman')
+        ->name('pinjaman.')
+        ->group(function () {
+            Route::get('/', [PinjamanSayaController::class, 'index'])->name('index');
+            Route::get('{idTransaksi}', [PinjamanSayaController::class, 'show'])
+                ->where('idTransaksi', '[A-Za-z0-9\-_]+')
+                ->name('show');
         });
 });
 
