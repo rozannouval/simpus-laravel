@@ -6,23 +6,23 @@
 
 Kami ingin mempertahankan tujuh tabel BAB IV dan memohon izin menambah **dua tabel** bila login dikelola lokal dan setiap salinan buku wajib dilacak. Setiap bagian dapat diputuskan terpisah. Jika kelas harus tetap identik, kami akan mengikuti pilihan di kolom terakhir.
 
-| ID | Kasus yang belum terwakili | Usulan | Jika tetap tujuh tabel |
-| --- | --- | --- | --- |
-| R1 | Excel berisi pegawai dan pimpinan, tetapi `jenis_anggota` hanya menerima mahasiswa dan dosen. Asal `petugas_id` tidak didefinisikan. | Tambah `pengguna_internal`, relasikan `peminjaman.petugas_id` dan pelaku internal pada audit. | Gunakan sumber identitas resmi kampus bila tersedia. Tanpa sumber itu, batasi pengujian peran internal pada simulasi. |
-| R2 | Lima salinan satu judul punya stok bersama. QR judul tidak menunjukkan salinan mana yang hilang. | Tambah `eksemplar` dan relasi detail ke salinan fisik yang benar. | QR per judul untuk prototipe. Tidak menjanjikan pelacakan per salinan. |
-| R3 | Tiga buku satu transaksi kembali pada hari berbeda. Tanggal aktual hanya ada pada induk. | Simpan tanggal aktual, status dan pemeriksa per detail. | Usulan satu transaksi per buku dalam satu konfirmasi. Jika ditolak, transaksi multibuku hanya dikembalikan utuh. |
-| R4 | Stok dapat negatif dan pinjaman tanpa denda berstatus belum bayar. | Batasi stok, bedakan nominal nol dan tetapkan aturan tagihan. | Validasi di Laravel, kunci baris, tagih hanya nominal positif yang belum lunas. |
-| R5 | Antrean hanya mengenal menunggu, tersedia dan dibatalkan. | Tambah status selesai dan kedaluwarsa, waktu pemberitahuan serta batas pengambilan. | Tampilkan antrean dan ketersediaan. Minta aturan penutupan sebelum mengotomatisasi reservasi. |
+| ID  | Kasus yang belum terwakili                                                                                                           | Usulan                                                                                        | Jika tetap tujuh tabel                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| R1  | Excel berisi pegawai dan pimpinan, tetapi `jenis_anggota` hanya menerima mahasiswa dan dosen. Asal `petugas_id` tidak didefinisikan. | Tambah `pengguna_internal`, relasikan `peminjaman.petugas_id` dan pelaku internal pada audit. | Gunakan sumber identitas resmi kampus bila tersedia. Tanpa sumber itu, batasi pengujian peran internal pada simulasi. |
+| R2  | Lima salinan satu judul punya stok bersama. QR judul tidak menunjukkan salinan mana yang hilang.                                     | Tambah `eksemplar` dan relasi detail ke salinan fisik yang benar.                             | QR per judul untuk prototipe. Tidak menjanjikan pelacakan per salinan.                                                |
+| R3  | Tiga buku satu transaksi kembali pada hari berbeda. Tanggal aktual hanya ada pada induk.                                             | Simpan tanggal aktual, status dan pemeriksa per detail.                                       | Usulan satu transaksi per buku dalam satu konfirmasi. Jika ditolak, transaksi multibuku hanya dikembalikan utuh.      |
+| R4  | Stok dapat negatif dan pinjaman tanpa denda berstatus belum bayar.                                                                   | Batasi stok, bedakan nominal nol dan tetapkan aturan tagihan.                                 | Validasi di Laravel, kunci baris, tagih hanya nominal positif yang belum lunas.                                       |
+| R5  | Antrean hanya mengenal menunggu, tersedia dan dibatalkan.                                                                            | Tambah status selesai dan kedaluwarsa, waktu pemberitahuan serta batas pengambilan.           | Tampilkan antrean dan ketersediaan. Minta aturan penutupan sebelum mengotomatisasi reservasi.                         |
 
 **Contoh untuk diskusi.** Dua buku jatuh tempo 8 Maret. Buku pertama kembali tanggal 8 dan buku kedua tanggal 10. Denda mahasiswa seharusnya Rp2.000. Mengalikan keterlambatan buku terakhir dengan kedua buku akan menghasilkan Rp4.000. R3 mempertahankan satu nomor transaksi tanpa menagih buku pertama.
 
 **Mohon konfirmasi juga** apakah pemindaian QR melalui browser HP memenuhi opsi mobile, unit mana yang mengesahkan akses staf, dan apakah pengembalian parsial atau pembayaran per buku wajib. Tarif, kuota, kalender semester, hak antrean dan akses pertama perlu keputusan operasional tersendiri.
 
-| Keputusan | R1 | R2 | R3 | R4 | R5 |
-| --- | --- | --- | --- | --- | --- |
-| Status | Terbuka | Terbuka | Terbuka | Terbuka | Terbuka |
-| Tanggal dan pemberi persetujuan | — | — | — | — | — |
-| Catatan atau alternatif | — | — | — | — | — |
+| Keputusan                       | R1      | R2      | R3      | R4      | R5      |
+| ------------------------------- | ------- | ------- | ------- | ------- | ------- |
+| Status                          | Terbuka | Terbuka | Terbuka | Terbuka | Terbuka |
+| Tanggal dan pemberi persetujuan | —       | —       | —       | —       | —       |
+| Catatan atau alternatif         | —       | —       | —       | —       | —       |
 
 ## Hubungan data yang diusulkan
 
@@ -43,17 +43,17 @@ erDiagram
 
 ## Perbedaan terhadap BAB IV halaman 5–7
 
-| Objek | Kondisi dosen | Draf revisi lengkap |
-| --- | --- | --- |
-| `anggota` | NIM/NIP unik, password_hash, dua jenis anggota | Struktur tetap. Sumber identitas peminjam dari BAAK. |
-| `pengguna_internal` | Tidak ada | R1. NIP unik, akun aktif, sandi tersimpan sebagai hash, satu peran internal. Jika seorang dosen merangkap pimpinan, akses anggota dan internal terpisah. |
-| `koleksi` | Stok per judul | R4. Tolak NULL, nilai negatif dan stok melebihi total. R2 menjadikan stok ringkasan data eksemplar. |
-| `eksemplar` | Tidak ada | R2. Kode inventaris unik, kondisi fisik dan status sirkulasi. Cetak QR dari kode tanpa menyimpan gambar. |
-| `peminjaman` | Petugas opsional tanpa FK, default denda belum bayar | R1. FK ke akun internal. R4. Tambah status nol. Tetap tulis metode QR secara eksplisit. |
-| `detail_peminjaman` | ID transaksi, buku, kondisi | R2. ID eksemplar dan FK berpasangan. R3. Tanggal aktual, status per buku, pemeriksa bila R1 disetujui. |
-| `denda` | Bisa banyak baris per transaksi | R4. Satu tagihan final per transaksi **hanya jika** pembayaran dilakukan sekaligus saat seluruh buku selesai. Jika pembayaran per pengembalian dibutuhkan, tunda UNIQUE dan rancang rincian tagihan bersama dosen. |
-| `waiting_list` | Tiga status, tanggal tanpa jam | R5. Dua status akhir dan dua waktu baru. Prioritas dosen, urut tanggal dan ID sebagai pembeda. |
-| `audit_log` | ID anggota tanpa FK | R1. Referensi kedua sumber pelaku. Aktivitas sistem boleh tanpa pelaku manusia. Simpan satu pelaku per kejadian. |
+| Objek               | Kondisi dosen                                        | Draf revisi lengkap                                                                                                                                                                                                |
+| ------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `anggota`           | NIM/NIP unik, password_hash, dua jenis anggota       | Struktur tetap. Sumber identitas peminjam dari BAAK.                                                                                                                                                               |
+| `pengguna_internal` | Tidak ada                                            | R1. NIP unik, akun aktif, sandi tersimpan sebagai hash, satu peran internal. Jika seorang dosen merangkap pimpinan, akses anggota dan internal terpisah.                                                           |
+| `koleksi`           | Stok per judul                                       | R4. Tolak NULL, nilai negatif dan stok melebihi total. R2 menjadikan stok ringkasan data eksemplar.                                                                                                                |
+| `eksemplar`         | Tidak ada                                            | R2. Kode inventaris unik, kondisi fisik dan status sirkulasi. Cetak QR dari kode tanpa menyimpan gambar.                                                                                                           |
+| `peminjaman`        | Petugas opsional tanpa FK, default denda belum bayar | R1. FK ke akun internal. R4. Tambah status nol. Tetap tulis metode QR secara eksplisit.                                                                                                                            |
+| `detail_peminjaman` | ID transaksi, buku, kondisi                          | R2. ID eksemplar dan FK berpasangan. R3. Tanggal aktual, status per buku, pemeriksa bila R1 disetujui.                                                                                                             |
+| `denda`             | Bisa banyak baris per transaksi                      | R4. Satu tagihan final per transaksi **hanya jika** pembayaran dilakukan sekaligus saat seluruh buku selesai. Jika pembayaran per pengembalian dibutuhkan, tunda UNIQUE dan rancang rincian tagihan bersama dosen. |
+| `waiting_list`      | Tiga status, tanggal tanpa jam                       | R5. Dua status akhir dan dua waktu baru. Prioritas dosen, urut tanggal dan ID sebagai pembeda.                                                                                                                     |
+| `audit_log`         | ID anggota tanpa FK                                  | R1. Referensi kedua sumber pelaku. Aktivitas sistem boleh tanpa pelaku manusia. Simpan satu pelaku per kejadian.                                                                                                   |
 
 ### Mengapa perubahan ini terbatas
 
