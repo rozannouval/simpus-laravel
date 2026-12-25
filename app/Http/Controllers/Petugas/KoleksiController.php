@@ -10,6 +10,8 @@ use App\Http\Requests\Petugas\UpdateKoleksiRequest;
 use App\Models\Anggota;
 use App\Models\AuditLog;
 use App\Models\Koleksi;
+use App\Services\Notifikasi\LayananNotifikasiSimulasiService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -204,6 +206,13 @@ class KoleksiController extends Controller
                     'timestamp' => Carbon::now('Asia/Jakarta'),
                     'ip_address' => $request->ip(),
                 ]);
+
+                $createdId = (int) $created->id_buku;
+                $waktuNotif = CarbonImmutable::now((string) config('simpus.sirkulasi.zona_waktu', 'Asia/Jakarta'));
+                $notifikasi = app(LayananNotifikasiSimulasiService::class);
+                $notifikasi->jadwalkanSetelahKomit(static function () use ($notifikasi, $waktuNotif, $createdId): void {
+                    $notifikasi->kirimNotifikasiKoleksiBaru($waktuNotif, $createdId);
+                });
 
                 return $created;
             });

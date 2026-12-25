@@ -13,6 +13,7 @@ use App\Models\DetailPeminjaman;
 use App\Models\Eksemplar;
 use App\Models\Koleksi;
 use App\Models\Peminjaman;
+use App\Services\Notifikasi\LayananNotifikasiSimulasiService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -34,7 +35,9 @@ final class LayananPengembalianService
 
     private KalkulatorDenda $kalkulatorDenda;
 
-    public function __construct()
+    private LayananNotifikasiSimulasiService $notifikasi;
+
+    public function __construct(?LayananNotifikasiSimulasiService $notifikasi = null)
     {
         $cfg = (array) config('simpus.sirkulasi', []);
 
@@ -50,6 +53,7 @@ final class LayananPengembalianService
         );
 
         $this->kalkulatorDenda = new KalkulatorDenda($this->kebijakan);
+        $this->notifikasi = $notifikasi ?? new LayananNotifikasiSimulasiService;
     }
 
     /**
@@ -310,6 +314,13 @@ final class LayananPengembalianService
                 'timestamp' => $tanggalKembaliAktual,
                 'ip_address' => $ipAddress,
             ]);
+
+            if ($idDenda !== null) {
+                $targetDendaId = $idDenda;
+                $this->notifikasi->jadwalkanSetelahKomit(function () use ($tanggalKembaliAktual, $targetDendaId): void {
+                    $this->notifikasi->kirimNotifikasiDenda($tanggalKembaliAktual, $targetDendaId);
+                });
+            }
 
             return new HasilPengembalian(
                 idTransaksi: $peminjaman->id_transaksi,

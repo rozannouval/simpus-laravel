@@ -10,6 +10,7 @@ use App\Models\Anggota;
 use App\Models\AuditLog;
 use App\Models\Koleksi;
 use App\Models\WaitingList;
+use App\Services\Notifikasi\LayananNotifikasiSimulasiService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
@@ -28,7 +29,9 @@ final class LayananAntreanService
 
     private AturanJenisKoleksi $aturanJenis;
 
-    public function __construct()
+    private LayananNotifikasiSimulasiService $notifikasi;
+
+    public function __construct(?LayananNotifikasiSimulasiService $notifikasi = null)
     {
         $cfg = (array) config('simpus.sirkulasi', []);
 
@@ -44,6 +47,7 @@ final class LayananAntreanService
         );
 
         $this->aturanJenis = new AturanJenisKoleksi;
+        $this->notifikasi = $notifikasi ?? new LayananNotifikasiSimulasiService;
     }
 
     /**
@@ -174,18 +178,21 @@ final class LayananAntreanService
      * Alokasikan tepat satu salinan tersedia ke antrean prioritas tertinggi (U15: dosen dahulu -> tanggal_request -> id_waitlist).
      *
      * Tidak memalsukan status 'selesai' atau 'kedaluwarsa' selama R5 belum disahkan.
+     *
+     * @param  (callable(int): void)|null  $sebelumAudit
      */
     public function alokasikanUntukBuku(
         int $idBuku,
         CarbonImmutable $sekarang,
         ?Anggota $petugas = null,
         ?string $ipAddress = null,
+        ?callable $sebelumAudit = null,
     ): ?WaitingList {
         if ($petugas !== null && (! $petugas->isAktif() || ! $petugas->isPetugas())) {
             throw new PerpanjanganAntreanDitolakException(['Hanya petugas aktif yang berwenang mengalokasikan antrean secara manual.']);
         }
 
-        return DB::transaction(function () use ($idBuku, $sekarang, $petugas, $ipAddress): ?WaitingList {
+        return DB::transaction(function () use ($idBuku, $sekarang, $petugas, $ipAddress, $sebelumAudit): ?WaitingList {
             $book = Koleksi::query()
                 ->whereKey($idBuku)
                 ->lockForUpdate()
@@ -195,7 +202,14 @@ final class LayananAntreanService
                 return null;
             }
 
-            $allocated = $this->alokasikanSatuSlotDalamTransaksi($book, $sekarang, $petugas?->id_anggota, $ipAddress);
+            $allocated = $this->alokasikanSatuSlotDalamTransaksi($book, $sekarang, $petugas?->id_anggota, $ipAddress, $sebelumAudit);
+
+            if ($allocated instanceof WaitingList) {
+                $waitlistId = (int) $allocated->id_waitlist;
+                $this->notifikasi->jadwalkanSetelahKomit(function () use ($sekarang, $waitlistId): void {
+                    $this->notifikasi->kirimNotifikasiBukuTersedia($sekarang, $waitlistId);
+                });
+            }
 
             return $allocated;
         });
@@ -314,6 +328,13 @@ final class LayananAntreanService
                 $sebelumAudit((int) $entry->id_waitlist);
             }
 
+            if ($nextRecipient instanceof WaitingList) {
+                $nextWaitlistId = (int) $nextRecipient->id_waitlist;
+                $this->notifikasi->jadwalkanSetelahKomit(function () use ($sekarang, $nextWaitlistId): void {
+                    $this->notifikasi->kirimNotifikasiBukuTersedia($sekarang, $nextWaitlistId);
+                });
+            }
+
             AuditLog::query()->create([
                 'id_anggota' => $ownerId,
                 'id_pengguna_internal' => $operatorInternalId,
@@ -361,11 +382,15 @@ final class LayananAntreanService
             ->get();
     }
 
+    /**
+     * @param  (callable(int): void)|null  $sebelumAudit
+     */
     private function alokasikanSatuSlotDalamTransaksi(
         Koleksi $book,
         CarbonImmutable $sekarang,
         ?string $operatorInternalId,
         ?string $ipAddress,
+        ?callable $sebelumAudit = null,
     ): ?WaitingList {
         $idBuku = (int) $book->id_buku;
 
@@ -401,6 +426,10 @@ final class LayananAntreanService
         // Jalur dasar: ubah ke 'tersedia' tanpa mengisi kolom notifikasi/expiry R5 yang belum disahkan
         $kandidat->status = 'tersedia';
         $kandidat->save();
+
+        if ($sebelumAudit !== null) {
+            $sebelumAudit((int) $kandidat->id_waitlist);
+        }
 
         AuditLog::query()->create([
             'id_anggota' => $kandidat->id_anggota,

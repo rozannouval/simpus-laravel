@@ -36,4 +36,21 @@ return [
         'max_unduh_mahasiswa_per_hari' => 2,
         'ekstensi_diizinkan' => ['pdf'],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Parameter Notifikasi Simulasi / Pengujian (D07)
+    |--------------------------------------------------------------------------
+    |
+    | Selama keputusan kanal produksi (D07) belum ditetapkan, mode_simulasi
+    | membatasi pengiriman hanya ke mailer lokal aman ('array' atau 'log').
+    |
+    */
+    'notifikasi' => [
+        'mode_simulasi' => true,
+        'mailer_simulasi' => env('SIMPUS_NOTIFIKASI_MAILER', 'log'),
+        'hari_pengingat_sebelum_jatuh_tempo' => 3,
+        'jendela_koleksi_baru_jam' => 24,
+        'jam_jadwal_harian' => '07:00',
+    ],
 ];
