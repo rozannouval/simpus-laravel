@@ -1,5 +1,6 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
+    ArrowLeftRight,
     BarChart3,
     BookOpen,
     ChevronDown,
@@ -55,6 +56,7 @@ import { dashboard as internalDashboard } from '@/routes/internal';
 import { index as anggotaIndex } from '@/routes/petugas/anggota';
 import { index as imporIndex } from '@/routes/petugas/impor-anggota';
 import { index as koleksiIndex } from '@/routes/petugas/koleksi';
+import { index as sirkulasiIndex } from '@/routes/petugas/sirkulasi';
 import type { BreadcrumbItem } from '@/types';
 
 type InternalNavItem = {
@@ -294,6 +296,12 @@ export default function InternalSidebarLayout({
                   title: 'Dashboard',
                   href: internalDashboard.url(),
                   icon: LayoutGrid,
+              },
+              {
+                  title: 'Sirkulasi',
+                  href: sirkulasiIndex.url(),
+                  matchPrefix: '/petugas/sirkulasi',
+                  icon: ArrowLeftRight,
               },
               {
                   title: 'Koleksi',

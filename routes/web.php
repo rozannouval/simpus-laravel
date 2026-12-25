@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\Auth\UnifiedAuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DigitalKoleksiController;
 use App\Http\Controllers\Internal\InternalDashboardController;
 use App\Http\Controllers\KatalogController;
 use App\Http\Controllers\Petugas\AnggotaController;
 use App\Http\Controllers\Petugas\ImporAnggotaController;
 use App\Http\Controllers\Petugas\KoleksiController;
+use App\Http\Controllers\Petugas\SirkulasiController;
 use App\Http\Controllers\PindaiController;
 use App\Http\Controllers\PinjamanSayaController;
 use App\Http\Middleware\EnsureAnggotaAktif;
@@ -43,6 +45,12 @@ Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
     Route::get('katalog/{idBuku}', [KatalogController::class, 'show'])
         ->whereNumber('idBuku')
         ->name('katalog.show');
+    Route::get('katalog/{idBuku}/baca', [DigitalKoleksiController::class, 'baca'])
+        ->whereNumber('idBuku')
+        ->name('katalog.digital.baca');
+    Route::get('katalog/{idBuku}/unduh', [DigitalKoleksiController::class, 'unduh'])
+        ->whereNumber('idBuku')
+        ->name('katalog.digital.unduh');
 
     Route::prefix('pindai')
         ->name('pindai.')
@@ -59,14 +67,38 @@ Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
         ->middleware('can:pinjam-buku')
         ->group(function () {
             Route::get('/', [PinjamanSayaController::class, 'index'])->name('index');
+            Route::post('antrean', [PinjamanSayaController::class, 'daftarAntrean'])->name('antrean.store');
+            Route::post('antrean/{idWaitlist}/batal', [PinjamanSayaController::class, 'batalkanAntrean'])
+                ->whereNumber('idWaitlist')
+                ->name('antrean.cancel');
             Route::get('{idTransaksi}', [PinjamanSayaController::class, 'show'])
                 ->where('idTransaksi', '[A-Za-z0-9\-_]+')
                 ->name('show');
+            Route::post('{idTransaksi}/perpanjang', [PinjamanSayaController::class, 'perpanjang'])
+                ->where('idTransaksi', '[A-Za-z0-9\-_]+')
+                ->name('extend');
         });
 });
 
 Route::middleware([EnsurePenggunaInternalAktif::class])->group(function () {
     Route::get('internal/dashboard', [InternalDashboardController::class, 'index'])->name('internal.dashboard');
+
+    Route::prefix('petugas/sirkulasi')
+        ->name('petugas.sirkulasi.')
+        ->middleware('can:kelola-perpustakaan')
+        ->group(function () {
+            Route::get('/', [SirkulasiController::class, 'index'])->name('index');
+            Route::post('pinjam-manual', [SirkulasiController::class, 'pinjamManual'])->name('pinjam-manual');
+            Route::post('{idTransaksi}/kembali', [SirkulasiController::class, 'kembalikan'])
+                ->where('idTransaksi', '[A-Za-z0-9\-_]+')
+                ->name('kembali');
+            Route::post('{idTransaksi}/bayar-denda', [SirkulasiController::class, 'bayarDenda'])
+                ->where('idTransaksi', '[A-Za-z0-9\-_]+')
+                ->name('bayar-denda');
+            Route::post('antrean/{idWaitlist}/batal', [SirkulasiController::class, 'batalkanAntrean'])
+                ->whereNumber('idWaitlist')
+                ->name('antrean.batal');
+        });
 
     Route::prefix('petugas/koleksi')
         ->name('petugas.koleksi.')

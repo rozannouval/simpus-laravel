@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Anggota;
 use App\Models\Koleksi;
+use App\Services\Digital\LayananBerkasDigitalService;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -181,9 +184,43 @@ class KatalogController extends Controller
             ->select(self::PUBLIC_COLUMNS)
             ->findOrFail($idBuku);
 
+        $antreanSaya = null;
+        $user = $request->user('web');
+        if ($user !== null && Schema::hasTable('waiting_list')) {
+            $waitRow = DB::table('waiting_list')
+                ->where('id_buku', $koleksi->id_buku)
+                ->where('id_anggota', $user->id_anggota)
+                ->whereIn('status', ['menunggu', 'tersedia'])
+                ->orderByDesc('id_waitlist')
+                ->first(['id_waitlist', 'status', 'tanggal_request']);
+
+            if ($waitRow !== null) {
+                $antreanSaya = [
+                    'id_waitlist' => (int) $waitRow->id_waitlist,
+                    'status' => (string) $waitRow->status,
+                    'tanggal_request' => $waitRow->tanggal_request !== null ? (string) $waitRow->tanggal_request : null,
+                ];
+            }
+        }
+
+        $aksesDigital = null;
+        if ($koleksi->jenis_koleksi === 'buku_digital') {
+            $digitalModel = Koleksi::query()
+                ->select(['id_buku', 'judul', 'jenis_koleksi', 'digital_file_path'])
+                ->find($koleksi->id_buku);
+            if ($digitalModel instanceof Koleksi) {
+                $sekarang = CarbonImmutable::now((string) config('simpus.sirkulasi.zona_waktu', 'Asia/Jakarta'));
+                $anggota = $user instanceof Anggota ? $user : null;
+                $aksesDigital = app(LayananBerkasDigitalService::class)
+                    ->bangunInfoAkses($anggota, $digitalModel, $sekarang);
+            }
+        }
+
         return Inertia::render('katalog/show', [
             'isSyntheticDemo' => false,
             'item' => $this->mapKoleksiRow($koleksi),
+            'antreanSaya' => $antreanSaya,
+            'aksesDigital' => $aksesDigital,
             'backUrl' => route('katalog.index', $backParams),
             'backQuery' => $backParams,
         ]);

@@ -21,4 +21,19 @@ return [
         'zona_waktu' => 'Asia/Jakarta',
         'akhir_semester_uji' => env('SIMPUS_AKHIR_SEMESTER_UJI'),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Parameter Koleksi Digital Lokal / Pengujian (D08)
+    |--------------------------------------------------------------------------
+    |
+    | Mahasiswa dapat membaca daring tanpa batas dengan unduhan harian terbatas.
+    | Dosen dapat mengunduh penuh dengan batas cetak sesuai lisensi.
+    |
+    */
+    'digital' => [
+        'disk' => 'digital',
+        'max_unduh_mahasiswa_per_hari' => 2,
+        'ekstensi_diizinkan' => ['pdf'],
+    ],
 ];

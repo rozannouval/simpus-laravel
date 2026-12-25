@@ -1,18 +1,23 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
     CheckCircle2,
     Printer,
     QrCode,
+    RotateCcw,
 } from 'lucide-react';
+import { useState } from 'react';
 import { BookCover } from '@/components/simpus/book-cover';
 import { StatusBadge } from '@/components/simpus/status-badge';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { dashboard } from '@/routes';
 import { index as pindaiIndex } from '@/routes/pindai';
-import { index as pinjamanIndex } from '@/routes/pinjaman';
+import {
+    extend as pinjamanExtend,
+    index as pinjamanIndex,
+} from '@/routes/pinjaman';
 import type { BuktiPeminjaman } from '@/types/pinjaman';
 
 type Props = {
@@ -59,6 +64,23 @@ function formatMetodeBayar(metode: string | null): string {
 }
 
 export default function PinjamanShow({ bukti }: Props) {
+    const { errors } = usePage().props as {
+        errors?: Record<string, string | undefined>;
+    };
+    const [extending, setExtending] = useState(false);
+
+    const handleExtend = () => {
+        setExtending(true);
+        router.post(
+            pinjamanExtend.url(bukti.id_transaksi),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setExtending(false),
+            },
+        );
+    };
+
     const statusVariant =
         bukti.status_efektif === 'dikembalikan'
             ? 'available'
@@ -95,6 +117,15 @@ export default function PinjamanShow({ bukti }: Props) {
                         Cetak bukti
                     </Button>
                 </div>
+
+                {errors?.perpanjangan && (
+                    <Alert className="border-status-danger-border bg-status-danger-bg text-status-danger-fg print:hidden">
+                        <AlertTriangle aria-hidden="true" />
+                        <AlertDescription className="text-current">
+                            {errors.perpanjangan}
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 {bukti.status_efektif === 'dipinjam' && (
                     <Alert className="border-status-available-border bg-status-available-bg text-status-available-fg print:hidden">
@@ -293,18 +324,43 @@ export default function PinjamanShow({ bukti }: Props) {
                         </div>
                     )}
 
-                    <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-4 print:hidden">
+                    {(bukti.status_efektif === 'dipinjam' ||
+                        bukti.status_efektif === 'terlambat') &&
+                        !bukti.bisa_diperpanjang &&
+                        bukti.alasan_perpanjangan_diblokir.length > 0 && (
+                            <p className="rounded-lg bg-background px-3.5 py-2.5 text-xs text-muted-foreground print:hidden">
+                                Perpanjangan belum tersedia:{' '}
+                                {bukti.alasan_perpanjangan_diblokir.join(' ')}
+                            </p>
+                        )}
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 print:hidden">
                         <Button variant="outline" asChild>
                             <Link href={pinjamanIndex()}>
                                 Lihat semua pinjaman
                             </Link>
                         </Button>
-                        <Button asChild className="font-semibold">
-                            <Link href={pindaiIndex()}>
-                                <QrCode data-icon="inline-start" />
-                                Pindai buku lain
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {bukti.bisa_diperpanjang && (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    disabled={extending}
+                                    onClick={handleExtend}
+                                >
+                                    <RotateCcw data-icon="inline-start" />
+                                    {extending
+                                        ? 'Memperpanjang...'
+                                        : 'Perpanjang (+7 hari)'}
+                                </Button>
+                            )}
+                            <Button asChild className="font-semibold">
+                                <Link href={pindaiIndex()}>
+                                    <QrCode data-icon="inline-start" />
+                                    Pindai buku lain
+                                </Link>
+                            </Button>
+                        </div>
                     </div>
                 </section>
             </div>

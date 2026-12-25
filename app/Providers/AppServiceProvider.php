@@ -5,9 +5,11 @@ namespace App\Providers;
 use App\Models\Anggota;
 use App\Models\Koleksi;
 use App\Models\Peminjaman;
+use App\Models\WaitingList;
 use App\Policies\AnggotaPolicy;
 use App\Policies\KoleksiPolicy;
 use App\Policies\PeminjamanPolicy;
+use App\Policies\WaitingListPolicy;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -42,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Anggota::class, AnggotaPolicy::class);
         Gate::policy(Koleksi::class, KoleksiPolicy::class);
         Gate::policy(Peminjaman::class, PeminjamanPolicy::class);
+        Gate::policy(WaitingList::class, WaitingListPolicy::class);
 
         Gate::define('impor-anggota', static fn (mixed $user): bool => $user instanceof Anggota && $user->isAktif() && $user->isPetugas());
         Gate::define('kelola-perpustakaan', static fn (mixed $user): bool => $user instanceof Anggota && $user->isAktif() && $user->isPetugas());

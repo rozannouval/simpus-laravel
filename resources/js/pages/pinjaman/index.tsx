@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowRight,
@@ -7,20 +7,26 @@ import {
     History,
     QrCode,
     ReceiptText,
+    RotateCcw,
+    X,
 } from 'lucide-react';
+import { useState } from 'react';
 import { BookCover } from '@/components/simpus/book-cover';
 import { EmptyState } from '@/components/simpus/empty-state';
 import { PageHeader } from '@/components/simpus/page-header';
 import { StatusBadge } from '@/components/simpus/status-badge';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { index as katalogIndex, show as katalogShow } from '@/routes/katalog';
 import { index as pindaiIndex } from '@/routes/pindai';
 import {
+    extend as pinjamanExtend,
     index as pinjamanIndex,
     show as pinjamanShow,
 } from '@/routes/pinjaman';
+import { cancel as antreanCancel } from '@/routes/pinjaman/antrean';
 import type {
     AntreanSayaItem,
     DendaSayaItem,
@@ -95,6 +101,16 @@ export default function PinjamanIndex({
     denda,
     ringkasan,
 }: Props) {
+    const { errors } = usePage().props as {
+        errors?: Record<string, string | undefined>;
+    };
+    const [extendingId, setExtendingId] = useState<string | null>(null);
+    const [cancelingWaitlistId, setCancelingWaitlistId] = useState<
+        number | null
+    >(null);
+
+    const actionError = errors?.perpanjangan ?? errors?.antrean;
+
     const tabs: { key: PinjamanTab; label: string; count: number }[] = [
         { key: 'aktif', label: 'Aktif', count: ringkasan.aktif_count },
         { key: 'riwayat', label: 'Riwayat', count: ringkasan.riwayat_count },
@@ -110,6 +126,30 @@ export default function PinjamanIndex({
             pinjamanIndex.url({ query: tab === 'aktif' ? {} : { tab } }),
             {},
             { preserveState: true, preserveScroll: true, replace: true },
+        );
+    };
+
+    const handleExtend = (idTransaksi: string) => {
+        setExtendingId(idTransaksi);
+        router.post(
+            pinjamanExtend.url(idTransaksi),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setExtendingId(null),
+            },
+        );
+    };
+
+    const handleCancelWaitlist = (idWaitlist: number) => {
+        setCancelingWaitlistId(idWaitlist);
+        router.post(
+            antreanCancel.url(idWaitlist),
+            {},
+            {
+                preserveScroll: true,
+                onFinish: () => setCancelingWaitlistId(null),
+            },
         );
     };
 
@@ -186,6 +226,15 @@ export default function PinjamanIndex({
                         </span>
                     </div>
                 </section>
+
+                {actionError && (
+                    <Alert className="border-status-danger-border bg-status-danger-bg text-status-danger-fg">
+                        <AlertTriangle aria-hidden="true" />
+                        <AlertDescription className="text-current">
+                            {actionError}
+                        </AlertDescription>
+                    </Alert>
+                )}
 
                 {/* Tabs */}
                 <div
@@ -375,20 +424,44 @@ export default function PinjamanIndex({
                                                 ? `/${loan.maks_extend} kali`
                                                 : ' kali'}
                                         </span>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            asChild
-                                        >
-                                            <Link
-                                                href={pinjamanShow.url(
-                                                    loan.id_transaksi,
-                                                )}
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            {loan.bisa_diperpanjang && (
+                                                <Button
+                                                    type="button"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    disabled={
+                                                        extendingId ===
+                                                        loan.id_transaksi
+                                                    }
+                                                    onClick={() =>
+                                                        handleExtend(
+                                                            loan.id_transaksi,
+                                                        )
+                                                    }
+                                                >
+                                                    <RotateCcw data-icon="inline-start" />
+                                                    {extendingId ===
+                                                    loan.id_transaksi
+                                                        ? 'Memperpanjang...'
+                                                        : 'Perpanjang (+7 hari)'}
+                                                </Button>
+                                            )}
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                asChild
                                             >
-                                                Lihat bukti
-                                                <ArrowRight data-icon="inline-end" />
-                                            </Link>
-                                        </Button>
+                                                <Link
+                                                    href={pinjamanShow.url(
+                                                        loan.id_transaksi,
+                                                    )}
+                                                >
+                                                    Lihat bukti
+                                                    <ArrowRight data-icon="inline-end" />
+                                                </Link>
+                                            </Button>
+                                        </div>
                                     </div>
                                 </article>
                             ))
@@ -528,6 +601,42 @@ export default function PinjamanIndex({
                                                 Stok saat ini: {item.tersedia}/
                                                 {item.jumlah_eksemplar} eks
                                             </span>
+                                            {(item.status === 'menunggu' ||
+                                                item.status === 'tersedia') && (
+                                                <div className="mt-1 flex flex-wrap items-center gap-2">
+                                                    {item.status ===
+                                                        'tersedia' && (
+                                                        <span className="text-xs font-medium text-status-available-fg">
+                                                            Segera kunjungi
+                                                            loket perpustakaan.
+                                                            Jika dibatalkan,
+                                                            slot akan dialihkan
+                                                            ke pengantre
+                                                            berikutnya.
+                                                        </span>
+                                                    )}
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        disabled={
+                                                            cancelingWaitlistId ===
+                                                            item.id_waitlist
+                                                        }
+                                                        onClick={() =>
+                                                            handleCancelWaitlist(
+                                                                item.id_waitlist,
+                                                            )
+                                                        }
+                                                    >
+                                                        <X data-icon="inline-start" />
+                                                        {cancelingWaitlistId ===
+                                                        item.id_waitlist
+                                                            ? 'Membatalkan...'
+                                                            : 'Batalkan antrean'}
+                                                    </Button>
+                                                </div>
+                                            )}
                                         </div>
                                     </article>
                                 );

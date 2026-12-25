@@ -30,4 +30,12 @@ class PeminjamanPolicy
     {
         return $actor instanceof Anggota && $actor->isAktif() && $actor->isPetugas();
     }
+
+    public function extend(mixed $actor, Peminjaman $peminjaman): bool
+    {
+        return $actor instanceof Anggota
+            && $actor->isAktif()
+            && $actor->bolehMeminjam()
+            && $peminjaman->id_anggota === $actor->id_anggota;
+    }
 }

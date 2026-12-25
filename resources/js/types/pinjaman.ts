@@ -102,6 +102,9 @@ export type BuktiPeminjaman = {
     tanggal_kembali_aktual_label: string | null;
     kembali_ringkas: string | null;
     jumlah_extend: number;
+    maks_extend: number;
+    bisa_diperpanjang: boolean;
+    alasan_perpanjangan_diblokir: string[];
     total_denda: number;
     status_denda: string;
     estimasi_denda_berjalan: number;

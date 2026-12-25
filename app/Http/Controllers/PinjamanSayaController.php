@@ -9,7 +9,12 @@ use App\Domain\Sirkulasi\KebijakanSirkulasi;
 use App\Models\Anggota;
 use App\Models\Koleksi;
 use App\Models\Peminjaman;
+use App\Models\WaitingList;
+use App\Services\Sirkulasi\LayananAntreanService;
+use App\Services\Sirkulasi\LayananPerpanjanganService;
+use App\Services\Sirkulasi\PerpanjanganAntreanDitolakException;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -234,6 +239,15 @@ class PinjamanSayaController extends Controller
                     tanggalSekarang: $hariIni,
                 );
 
+                $alasanExtend = $evaluasiExtend->alasan;
+                if ($anggota->jenis_anggota === 'dosen') {
+                    $alasanExtend[] = 'Perpanjangan dosen memerlukan penetapan akhir semester oleh petugas (keputusan D04).';
+                }
+                if (count($openItems) !== count($items)) {
+                    $alasanExtend[] = 'Sebagian buku dalam transaksi ini sudah dikembalikan.';
+                }
+                $bisaDiperpanjang = $alasanExtend === [];
+
                 $pinjamanAktif[] = [
                     'id_transaksi' => $loan->id_transaksi,
                     'tanggal_pinjam' => $tanggalPinjam->toDateString(),
@@ -249,8 +263,8 @@ class PinjamanSayaController extends Controller
                     'metode_deteksi' => $loan->metode_deteksi,
                     'estimasi_denda_berjalan' => $kalkulasi['nominal'],
                     'hari_terlambat_berjalan' => $this->kalkulator->hitungHariTerlambat($jatuhTempo, $hariIni),
-                    'bisa_diperpanjang' => $evaluasiExtend->diizinkan,
-                    'alasan_perpanjangan_diblokir' => $evaluasiExtend->alasan,
+                    'bisa_diperpanjang' => $bisaDiperpanjang,
+                    'alasan_perpanjangan_diblokir' => $alasanExtend,
                     'items' => $items,
                 ];
             } else {
@@ -341,7 +355,7 @@ class PinjamanSayaController extends Controller
         abort_unless($anggota instanceof Anggota, 403);
 
         $peminjaman = Peminjaman::query()
-            ->with(['petugas:id_pengguna,nama_lengkap', 'denda'])
+            ->with(['petugas:id_anggota,nama_lengkap', 'denda'])
             ->findOrFail($idTransaksi);
 
         abort_unless(Gate::forUser($anggota)->allows('view', $peminjaman), 403);
@@ -360,12 +374,15 @@ class PinjamanSayaController extends Controller
         $diffDays = (int) $hariIni->diffInDays($jatuhTempo, false);
         $statusEfektif = $isOpen && $diffDays < 0 ? 'terlambat' : $peminjaman->status;
 
-        $openCount = count(array_filter(
+        $openItems = array_values(array_filter(
             $items,
             static fn (array $item): bool => $item['status_detail'] === 'dipinjam',
         ));
+        $openCount = count($openItems);
         $estimasiDenda = 0;
         $hariTerlambatBerjalan = 0;
+        $bisaDiperpanjang = false;
+        $alasanExtend = [];
         if ($isOpen) {
             $hariTerlambatBerjalan = $this->kalkulator->hitungHariTerlambat($jatuhTempo, $hariIni);
             $estimasi = $this->kalkulator->hitung(
@@ -374,6 +391,42 @@ class PinjamanSayaController extends Controller
                 array_fill(0, max(1, $openCount), $hariIni),
             );
             $estimasiDenda = $estimasi['nominal'];
+
+            $bookIds = array_values(array_unique(array_map(static fn (array $item): int => $item['id_buku'], $openItems)));
+            $adaAntreanLain = $bookIds !== [] && DB::table('waiting_list')
+                ->whereIn('id_buku', $bookIds)
+                ->whereIn('status', ['menunggu', 'tersedia'])
+                ->where('id_anggota', '!=', $peminjaman->id_anggota)
+                ->exists();
+
+            $tunggakan = (int) DB::table('denda')
+                ->join('peminjaman', 'denda.id_transaksi', '=', 'peminjaman.id_transaksi')
+                ->where('peminjaman.id_anggota', $peminjaman->id_anggota)
+                ->where('denda.status_pembayaran', 'belum_bayar')
+                ->where('denda.nominal_denda', '>', 0)
+                ->sum('denda.nominal_denda');
+
+            $evaluasiExtend = $this->evaluator->evaluasiPerpanjangan(
+                jenisAnggota: $anggota->jenis_anggota,
+                statusAktif: $anggota->isAktif(),
+                statusTransaksi: $statusEfektif,
+                jumlahExtendSaatIni: (int) $peminjaman->jumlah_extend,
+                nominalTunggakanBelumBayar: $tunggakan,
+                adaAntreanAnggotaLain: $adaAntreanLain,
+                jatuhTempoSaatIni: $jatuhTempo,
+                tanggalSekarang: $hariIni,
+            );
+            $alasanExtend = $evaluasiExtend->alasan;
+            if ($peminjaman->id_anggota !== $anggota->id_anggota) {
+                $alasanExtend[] = 'Hanya peminjam pemilik transaksi yang dapat memperpanjang.';
+            }
+            if ($anggota->jenis_anggota === 'dosen') {
+                $alasanExtend[] = 'Perpanjangan dosen memerlukan penetapan akhir semester oleh petugas (keputusan D04).';
+            }
+            if ($openCount !== count($items)) {
+                $alasanExtend[] = 'Sebagian buku dalam transaksi ini sudah dikembalikan.';
+            }
+            $bisaDiperpanjang = $alasanExtend === [];
         }
 
         $dendaModel = $peminjaman->denda;
@@ -404,6 +457,9 @@ class PinjamanSayaController extends Controller
                     : null,
                 'kembali_ringkas' => $isOpen ? $this->formatDueLabel($jatuhTempo, $diffDays) : null,
                 'jumlah_extend' => (int) $peminjaman->jumlah_extend,
+                'maks_extend' => $anggota->jenis_anggota === 'dosen' ? 0 : $this->kebijakan->maksPerpanjanganMahasiswa,
+                'bisa_diperpanjang' => $bisaDiperpanjang,
+                'alasan_perpanjangan_diblokir' => $alasanExtend,
                 'total_denda' => (int) round((float) $peminjaman->total_denda),
                 'status_denda' => $peminjaman->status_denda,
                 'estimasi_denda_berjalan' => $estimasiDenda,
@@ -419,6 +475,92 @@ class PinjamanSayaController extends Controller
                 'denda' => $dendaPayload,
             ],
         ]);
+    }
+
+    public function perpanjang(
+        Request $request,
+        string $idTransaksi,
+        LayananPerpanjanganService $service,
+    ): RedirectResponse {
+        $anggota = $request->user('web');
+        abort_unless($anggota instanceof Anggota, 403);
+
+        $peminjaman = Peminjaman::query()->findOrFail($idTransaksi);
+        abort_unless(Gate::forUser($anggota)->allows('extend', $peminjaman), 403);
+
+        $sekarang = CarbonImmutable::now($this->kebijakan->zonaWaktu);
+
+        try {
+            $hasil = $service->perpanjang($anggota, $peminjaman->id_transaksi, $sekarang, null, $request->ip());
+        } catch (PerpanjanganAntreanDitolakException $exception) {
+            return back()->withErrors(['perpanjangan' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'success',
+            'message' => "Pinjaman {$hasil->idTransaksi} diperpanjang hingga ".$this->formatTanggalId($this->parseDate($hasil->tanggalKembaliBaru)).'.',
+        ]);
+
+        return back();
+    }
+
+    public function daftarAntrean(
+        Request $request,
+        LayananAntreanService $service,
+    ): RedirectResponse {
+        $anggota = $request->user('web');
+        abort_unless($anggota instanceof Anggota, 403);
+        abort_unless(Gate::forUser($anggota)->allows('create', WaitingList::class), 403);
+
+        $validated = $request->validate([
+            'id_buku' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $sekarang = CarbonImmutable::now($this->kebijakan->zonaWaktu);
+
+        try {
+            $hasil = $service->daftarAntrean($anggota, (int) $validated['id_buku'], $sekarang, $request->ip());
+        } catch (PerpanjanganAntreanDitolakException $exception) {
+            return back()->withErrors(['antrean' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => $hasil->sudahAda ? 'info' : 'success',
+            'message' => $hasil->sudahAda
+                ? 'Anda sudah terdaftar pada antrean buku ini.'
+                : 'Berhasil masuk daftar antrean buku.',
+        ]);
+
+        return to_route('pinjaman.index', ['tab' => 'antrean']);
+    }
+
+    public function batalkanAntrean(
+        Request $request,
+        int $idWaitlist,
+        LayananAntreanService $service,
+    ): RedirectResponse {
+        $anggota = $request->user('web');
+        abort_unless($anggota instanceof Anggota, 403);
+
+        $entry = WaitingList::query()->findOrFail($idWaitlist);
+        abort_unless(Gate::forUser($anggota)->allows('cancel', $entry), 403);
+
+        $sekarang = CarbonImmutable::now($this->kebijakan->zonaWaktu);
+
+        try {
+            $hasil = $service->batalkanAntrean($anggota, $entry->id_waitlist, $sekarang, $request->ip());
+        } catch (PerpanjanganAntreanDitolakException $exception) {
+            return back()->withErrors(['antrean' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', [
+            'type' => 'info',
+            'message' => $hasil->sudahDibatalkan
+                ? 'Antrean ini sudah dibatalkan sebelumnya.'
+                : 'Antrean berhasil dibatalkan.',
+        ]);
+
+        return back();
     }
 
     /**

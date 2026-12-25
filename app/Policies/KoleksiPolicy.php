@@ -32,6 +32,24 @@ class KoleksiPolicy
         return $this->isPetugasAktif($actor);
     }
 
+    public function readDigital(mixed $actor, Koleksi $koleksi): bool
+    {
+        if ($koleksi->jenis_koleksi !== 'buku_digital' || ! $actor instanceof Anggota || ! $actor->isAktif()) {
+            return false;
+        }
+
+        return $actor->isMahasiswa() || $actor->isDosen() || $actor->isPetugas();
+    }
+
+    public function downloadDigital(mixed $actor, Koleksi $koleksi): bool
+    {
+        if ($koleksi->jenis_koleksi !== 'buku_digital' || ! $actor instanceof Anggota || ! $actor->isAktif()) {
+            return false;
+        }
+
+        return $actor->isMahasiswa() || $actor->isDosen();
+    }
+
     private function isPetugasAktif(mixed $actor): bool
     {
         return $actor instanceof Anggota
