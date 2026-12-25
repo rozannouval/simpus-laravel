@@ -2,6 +2,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
+    ArrowRight,
     CheckCircle2,
     Save,
     UserX,
@@ -34,6 +35,7 @@ import {
     show as anggotaShow,
     update as anggotaUpdate,
 } from '@/routes/petugas/anggota';
+import { index as sirkulasiIndex } from '@/routes/petugas/sirkulasi';
 import type {
     AnggotaDetail,
     AuditAnggotaItem,
@@ -347,16 +349,33 @@ export default function AnggotaShow({
                             aria-labelledby="heading-riwayat-pinjaman"
                             className="internal-card flex flex-col gap-4 p-5 sm:p-6"
                         >
-                            <div className="flex items-baseline justify-between gap-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h2
                                     id="heading-riwayat-pinjaman"
                                     className="text-[17px] font-bold tracking-[-0.02em] text-foreground"
                                 >
                                     Riwayat pinjaman
                                 </h2>
-                                <span className="text-[12px] text-muted-foreground tabular-nums">
-                                    {riwayatPinjaman.length} transaksi terakhir
-                                </span>
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span className="text-[12px] text-muted-foreground tabular-nums">
+                                        {riwayatPinjaman.length} transaksi
+                                        terakhir
+                                    </span>
+                                    {anggota.jenis_anggota !== 'pegawai' && (
+                                        <Link
+                                            href={sirkulasiIndex.url({
+                                                query: { q: anggota.nim_nip },
+                                            })}
+                                            className="inline-flex h-[32px] items-center gap-1.5 rounded-full bg-background px-3.5 text-[12px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                                        >
+                                            <span>Buka di sirkulasi</span>
+                                            <ArrowRight
+                                                className="size-3.5"
+                                                aria-hidden="true"
+                                            />
+                                        </Link>
+                                    )}
+                                </div>
                             </div>
 
                             {riwayatPinjaman.length === 0 ? (

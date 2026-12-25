@@ -1,5 +1,13 @@
 import { Link, usePage } from '@inertiajs/react';
-import { BookOpen, ClipboardList, Home, QrCode } from 'lucide-react';
+import {
+    ArrowLeftRight,
+    BookOpen,
+    ClipboardList,
+    FileText,
+    Home,
+    LayoutDashboard,
+    QrCode,
+} from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { Breadcrumbs } from '@/components/breadcrumbs';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -13,7 +21,10 @@ import { useCurrentUrl } from '@/hooks/use-current-url';
 import { useInitials } from '@/hooks/use-initials';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import { dashboard as internalDashboard } from '@/routes/internal';
+import { index as laporanIndex } from '@/routes/internal/laporan';
 import { index as katalogIndex } from '@/routes/katalog';
+import { index as sirkulasiIndex } from '@/routes/petugas/sirkulasi';
 import { index as pindaiIndex } from '@/routes/pindai';
 import { index as pinjamanIndex } from '@/routes/pinjaman';
 import type { BreadcrumbItem, NavItem } from '@/types';
@@ -21,52 +32,6 @@ import type { BreadcrumbItem, NavItem } from '@/types';
 type Props = {
     breadcrumbs?: BreadcrumbItem[];
 };
-
-const desktopNavItems: NavItem[] = [
-    {
-        title: 'Beranda',
-        href: dashboard(),
-        icon: Home,
-    },
-    {
-        title: 'Katalog',
-        href: katalogIndex(),
-        icon: BookOpen,
-    },
-    {
-        title: 'Pindai',
-        href: pindaiIndex(),
-        icon: QrCode,
-    },
-    {
-        title: 'Pinjaman',
-        href: pinjamanIndex(),
-        icon: ClipboardList,
-    },
-];
-
-const mobileNavItems: NavItem[] = [
-    {
-        title: 'Beranda',
-        href: dashboard(),
-        icon: Home,
-    },
-    {
-        title: 'Katalog',
-        href: katalogIndex(),
-        icon: BookOpen,
-    },
-    {
-        title: 'Pindai',
-        href: pindaiIndex(),
-        icon: QrCode,
-    },
-    {
-        title: 'Pinjaman',
-        href: pinjamanIndex(),
-        icon: ClipboardList,
-    },
-];
 
 const TITLE_PREFIXES = new Set([
     'dr',
@@ -107,13 +72,69 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
     const activeName = auth.user?.nama_lengkap ?? '';
     const shortName = getShortName(activeName);
 
+    const canBorrow = Boolean(auth.user?.permissions.can_borrow);
+    const isInternal = Boolean(auth.user?.permissions.is_internal);
+    const isPetugas = Boolean(auth.user?.permissions.is_petugas);
+    const useInternalNav = !canBorrow && isInternal;
+    const homeHref = useInternalNav ? internalDashboard() : dashboard();
+
+    const navItems: NavItem[] = useInternalNav
+        ? [
+              {
+                  title: 'Ruang pengelola',
+                  href: internalDashboard(),
+                  icon: LayoutDashboard,
+              },
+              {
+                  title: 'Katalog',
+                  href: katalogIndex(),
+                  icon: BookOpen,
+              },
+              ...(isPetugas
+                  ? [
+                        {
+                            title: 'Sirkulasi',
+                            href: sirkulasiIndex(),
+                            icon: ArrowLeftRight,
+                        },
+                    ]
+                  : []),
+              {
+                  title: 'Laporan',
+                  href: laporanIndex(),
+                  icon: FileText,
+              },
+          ]
+        : [
+              {
+                  title: 'Beranda',
+                  href: dashboard(),
+                  icon: Home,
+              },
+              {
+                  title: 'Katalog',
+                  href: katalogIndex(),
+                  icon: BookOpen,
+              },
+              {
+                  title: 'Pindai',
+                  href: pindaiIndex(),
+                  icon: QrCode,
+              },
+              {
+                  title: 'Pinjaman',
+                  href: pinjamanIndex(),
+                  icon: ClipboardList,
+              },
+          ];
+
     return (
         <>
             <header className="sticky top-0 z-30 border-b border-border bg-background/95 backdrop-blur-sm">
                 <div className="mx-auto flex h-16 w-full max-w-[1180px] items-center justify-between gap-4 px-4 sm:px-6">
                     <div className="flex min-w-0 items-center gap-8">
                         <Link
-                            href={dashboard()}
+                            href={homeHref}
                             prefetch
                             className="flex shrink-0 items-center rounded-md focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                         >
@@ -124,7 +145,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                             className="hidden items-center gap-1 lg:flex"
                             aria-label="Navigasi utama"
                         >
-                            {desktopNavItems.map((item) => {
+                            {navItems.map((item) => {
                                 const active = isCurrentOrParentUrl(item.href);
 
                                 return (
@@ -135,7 +156,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                             active ? 'page' : undefined
                                         }
                                         className={cn(
-                                            'inline-flex h-9 items-center rounded-md px-3.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+                                            'inline-flex h-9 items-center rounded-md px-3.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
                                             active
                                                 ? 'bg-secondary text-secondary-foreground'
                                                 : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -191,8 +212,13 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                 className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-sm lg:hidden"
                 aria-label="Navigasi seluler"
             >
-                <div className="mx-auto grid h-16 max-w-md grid-cols-4">
-                    {mobileNavItems.map((item) => {
+                <div
+                    className={cn(
+                        'mx-auto grid h-16 max-w-md',
+                        navItems.length === 3 ? 'grid-cols-3' : 'grid-cols-4',
+                    )}
+                >
+                    {navItems.map((item) => {
                         const active = isCurrentOrParentUrl(item.href);
 
                         return (
@@ -201,7 +227,7 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                 href={item.href}
                                 aria-current={active ? 'page' : undefined}
                                 className={cn(
-                                    'relative flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
+                                    'relative flex min-h-14 flex-col items-center justify-center gap-1 px-1 text-center text-[11px] leading-tight font-medium transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring',
                                     active
                                         ? 'text-primary'
                                         : 'text-muted-foreground hover:text-foreground',
@@ -220,7 +246,9 @@ export function AppHeader({ breadcrumbs = [] }: Props) {
                                         aria-hidden="true"
                                     />
                                 )}
-                                <span>{item.title}</span>
+                                <span className="max-w-full truncate">
+                                    {item.title}
+                                </span>
                             </Link>
                         );
                     })}

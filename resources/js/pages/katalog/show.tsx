@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     AlertTriangle,
     ArrowLeft,
+    ArrowLeftRight,
     BookOpen,
     Clock3,
     Download,
@@ -19,6 +20,7 @@ import {
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { index as katalogIndex } from '@/routes/katalog';
+import { index as sirkulasiIndex } from '@/routes/petugas/sirkulasi';
 import { index as pindaiIndex } from '@/routes/pindai';
 import { index as pinjamanIndex } from '@/routes/pinjaman';
 import { store as antreanStore } from '@/routes/pinjaman/antrean';
@@ -53,12 +55,20 @@ export default function KatalogShow({
     backUrl,
 }: Props) {
     const { auth, errors } = usePage().props as {
-        auth?: { user?: { permissions?: { can_borrow?: boolean } } | null };
+        auth?: {
+            user?: {
+                permissions?: {
+                    can_borrow?: boolean;
+                    is_petugas?: boolean;
+                };
+            } | null;
+        };
         errors?: Record<string, string | undefined>;
     };
     const [joiningWaitlist, setJoiningWaitlist] = useState(false);
 
     const canBorrow = Boolean(auth?.user?.permissions?.can_borrow);
+    const isPetugas = Boolean(auth?.user?.permissions?.is_petugas);
     const status = getKoleksiStatusInfo(item);
     const isDigital = item.jenis_koleksi === 'buku_digital';
     const isReadingRoomOnly =
@@ -352,12 +362,25 @@ export default function KatalogShow({
                                         </span>
                                     </span>
                                 </div>
-                                <Button variant="secondary" asChild>
-                                    <Link href={pindaiIndex()}>
-                                        <QrCode data-icon="inline-start" />
-                                        Pindai QR
-                                    </Link>
-                                </Button>
+                                {canBorrow ? (
+                                    <Button variant="secondary" asChild>
+                                        <Link href={pindaiIndex()}>
+                                            <QrCode data-icon="inline-start" />
+                                            Pindai QR
+                                        </Link>
+                                    </Button>
+                                ) : isPetugas ? (
+                                    <Button variant="secondary" asChild>
+                                        <Link
+                                            href={sirkulasiIndex.url({
+                                                query: { tab: 'manual' },
+                                            })}
+                                        >
+                                            <ArrowLeftRight data-icon="inline-start" />
+                                            Loket sirkulasi
+                                        </Link>
+                                    </Button>
+                                ) : null}
                             </div>
                         )}
                     </div>

@@ -1,3 +1,4 @@
+import { Link } from '@inertiajs/react';
 import { BookCover } from '@/components/simpus/book-cover';
 import {
     getJenisKoleksiLabel,
@@ -13,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { show as katalogShow } from '@/routes/katalog';
 import type { KoleksiItem } from '@/types/katalog';
 
 export function BookDetailDialog({
@@ -115,23 +117,33 @@ export function BookDetailDialog({
                             </div>
                         </div>
 
-                        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:items-center sm:justify-between">
+                        <DialogFooter className="flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <span className="text-xs text-muted-foreground">
                                 {item.jenis_koleksi === 'buku_digital'
-                                    ? 'Baca daring akan tersedia setelah berkas digital diaktifkan.'
+                                    ? 'Buka rincian buku untuk membaca daring atau mengunduh PDF sesuai hak akses akun kampus.'
                                     : status.canBorrow
-                                      ? 'Gunakan pemindai QR di perpustakaan atau kunjungi meja layanan untuk meminjam.'
+                                      ? 'Gunakan pemindai QR di perpustakaan atau kunjungi loket sirkulasi untuk meminjam.'
                                       : item.tersedia <= 0
-                                        ? 'Seluruh eksemplar sedang dipinjam. Hubungi petugas untuk info antrean.'
+                                        ? 'Seluruh eksemplar sedang dipinjam. Buka rincian buku untuk mendaftar antrean.'
                                         : 'Koleksi ini hanya dapat dibaca di ruang baca perpustakaan.'}
                             </span>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={onClose}
-                            >
-                                Tutup
-                            </Button>
+                            <div className="flex shrink-0 items-center justify-end gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={onClose}
+                                >
+                                    Tutup
+                                </Button>
+                                <Button asChild>
+                                    <Link
+                                        href={katalogShow(item.id_buku)}
+                                        onClick={onClose}
+                                    >
+                                        Lihat rincian
+                                    </Link>
+                                </Button>
+                            </div>
                         </DialogFooter>
                     </>
                 )}
