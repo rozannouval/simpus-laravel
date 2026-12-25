@@ -4,6 +4,7 @@ import {
     BarChart3,
     BookOpen,
     ChevronDown,
+    FileText,
     HelpCircle,
     LayoutGrid,
     Menu,
@@ -53,6 +54,7 @@ import { InternalUserMenuContent } from '@/components/user-menu-content';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { dashboard as internalDashboard } from '@/routes/internal';
+import { index as laporanIndex } from '@/routes/internal/laporan';
 import { index as anggotaIndex } from '@/routes/petugas/anggota';
 import { index as imporIndex } from '@/routes/petugas/impor-anggota';
 import { index as koleksiIndex } from '@/routes/petugas/koleksi';
@@ -321,6 +323,12 @@ export default function InternalSidebarLayout({
                   matchPrefix: '/petugas/impor-anggota',
                   icon: Upload,
               },
+              {
+                  title: 'Laporan',
+                  href: laporanIndex.url(),
+                  matchPrefix: '/internal/laporan',
+                  icon: FileText,
+              },
           ]
         : [
               {
@@ -333,6 +341,12 @@ export default function InternalSidebarLayout({
                   href: `${internalDashboard.url()}#analitik-koleksi`,
                   matchHash: '#analitik-koleksi',
                   icon: BarChart3,
+              },
+              {
+                  title: 'Laporan & Ekspor',
+                  href: laporanIndex.url(),
+                  matchPrefix: '/internal/laporan',
+                  icon: FileText,
               },
           ];
 

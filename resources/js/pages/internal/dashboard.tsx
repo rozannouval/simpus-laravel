@@ -5,6 +5,9 @@ import {
     Calendar,
     ChevronRight,
     Clock,
+    FileSpreadsheet,
+    FileText,
+    Info,
     QrCode,
     ScanLine,
     Search,
@@ -35,22 +38,38 @@ import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import { dashboard as internalDashboard } from '@/routes/internal';
 import {
+    ekspor as laporanEkspor,
+    index as laporanIndex,
+} from '@/routes/internal/laporan';
+import {
     index as anggotaIndex,
     show as anggotaShow,
 } from '@/routes/petugas/anggota';
 import { index as imporIndex } from '@/routes/petugas/impor-anggota';
 import { index as koleksiIndex } from '@/routes/petugas/koleksi';
+import { index as sirkulasiIndex } from '@/routes/petugas/sirkulasi';
+import type {
+    LaporanBukuPopuler,
+    LaporanDefinisiMetrik,
+    LaporanDistribusiKoleksi,
+    LaporanTrenDigital,
+    PeriodeLaporan,
+} from '@/types/laporan';
 
 type Ringkasan = {
     anggota_total: number;
     anggota_aktif: number;
+    peminjam_aktif_periode: number;
     koleksi_total: number;
     eksemplar_total: number;
     peminjaman_aktif: number;
     terlambat_count: number;
     pinjaman_periode: number;
+    pinjaman_buku_periode: number;
     keterlambatan_periode: number;
+    keterlambatan_buku_periode: number;
     denda_lunas_periode: number;
+    denda_lunas_transaksi: number;
 };
 
 type SirkulasiHariIni = {
@@ -84,14 +103,6 @@ type TransaksiTerkiniRow = {
     waktu: string;
 };
 
-type DistribusiItem = {
-    jenis: string;
-    label: string;
-    jumlah_judul: number;
-    total_eksemplar: number;
-    total_tersedia: number;
-};
-
 type KoleksiRingkasRow = {
     id_buku: number;
     judul: string;
@@ -103,7 +114,8 @@ type KoleksiRingkasRow = {
 };
 
 type Props = {
-    periode: 'bulan' | 'triwulan' | 'tahun';
+    periode: PeriodeLaporan;
+    periodeRentang: string;
     hari: 7 | 30;
     ringkasan: Ringkasan;
     sirkulasiHariIni: SirkulasiHariIni;
@@ -111,8 +123,11 @@ type Props = {
     kembaliTepatWaktu: OnTimeMonthItem[];
     aktivitasSirkulasi: AktivitasSirkulasi;
     transaksiTerkini: TransaksiTerkiniRow[];
-    distribusiKoleksi: DistribusiItem[];
+    distribusiKoleksi: LaporanDistribusiKoleksi[];
     koleksiRingkas: KoleksiRingkasRow[];
+    bukuPopuler: LaporanBukuPopuler[];
+    trenDigital: LaporanTrenDigital;
+    definisiMetrik: LaporanDefinisiMetrik[];
 };
 
 const numberFmt = new Intl.NumberFormat('id-ID');
@@ -123,13 +138,13 @@ const currencyFormatter = new Intl.NumberFormat('id-ID', {
     maximumFractionDigits: 0,
 });
 
-const PERIODE_LABELS: Record<'bulan' | 'triwulan' | 'tahun', string> = {
+const PERIODE_LABELS: Record<PeriodeLaporan, string> = {
     bulan: 'Bulan',
     triwulan: 'Triwulan',
     tahun: 'Tahun',
 };
 
-const PERIODE_DESC: Record<'bulan' | 'triwulan' | 'tahun', string> = {
+const PERIODE_DESC: Record<PeriodeLaporan, string> = {
     bulan: 'Bulan ini',
     triwulan: '3 bulan terakhir',
     tahun: 'Tahun ini',
@@ -137,6 +152,7 @@ const PERIODE_DESC: Record<'bulan' | 'triwulan' | 'tahun', string> = {
 
 export default function InternalDashboard({
     periode,
+    periodeRentang,
     hari,
     ringkasan,
     sirkulasiHariIni,
@@ -146,6 +162,9 @@ export default function InternalDashboard({
     transaksiTerkini,
     distribusiKoleksi,
     koleksiRingkas,
+    bukuPopuler,
+    trenDigital,
+    definisiMetrik,
 }: Props) {
     const { auth } = usePage().props;
     const isReadOnly = Boolean(auth.user?.permissions.is_read_only);
@@ -203,8 +222,8 @@ export default function InternalDashboard({
                                     Sirkulasi hari ini
                                 </h2>
                                 <Link
-                                    href={anggotaIndex()}
-                                    aria-label="Lihat daftar anggota"
+                                    href={sirkulasiIndex()}
+                                    aria-label="Buka loket sirkulasi"
                                     className="inline-flex size-8 items-center justify-center rounded-full bg-background text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                                 >
                                     <ArrowUpRight
@@ -511,7 +530,7 @@ export default function InternalDashboard({
                             </h2>
 
                             <Link
-                                href={anggotaIndex()}
+                                href={sirkulasiIndex()}
                                 className="inline-flex h-[34px] items-center gap-1.5 rounded-full bg-background px-4 text-[12px] font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                             >
                                 <span>Lihat semua</span>
@@ -722,57 +741,77 @@ export default function InternalDashboard({
                                 Pindai buku
                             </DialogTitle>
                             <DialogDescription className="text-[13px] leading-relaxed text-muted-foreground">
-                                Pemindaian QR sirkulasi belum diaktifkan karena
-                                menunggu penyelesaian modul transaksi dan
-                                keputusan format QR kampus (D02). Untuk saat
-                                ini, cari anggota langsung untuk memeriksa
-                                status dan riwayat pinjaman.
+                                Catat peminjaman manual, pengembalian fisik, dan
+                                pelunasan denda melalui loket sirkulasi, atau
+                                cari anggota langsung dari sini untuk memeriksa
+                                status serta riwayat pinjaman.
                             </DialogDescription>
                         </DialogHeader>
 
-                        <form
-                            onSubmit={handleLookupSubmit}
-                            className="flex flex-col gap-3 pt-1"
-                        >
-                            <div className="relative">
-                                <Label
-                                    htmlFor="modal-cari-anggota"
-                                    className="sr-only"
-                                >
-                                    Cari anggota dengan NIM, NIP, atau nama
-                                </Label>
-                                <Search
-                                    className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
-                                    aria-hidden="true"
-                                />
-                                <input
-                                    id="modal-cari-anggota"
-                                    type="search"
-                                    value={memberLookup}
-                                    onChange={(e) =>
-                                        setMemberLookup(e.target.value)
-                                    }
-                                    placeholder="Ketik nama, NIM, NIP atau prodi…"
-                                    className="h-11 w-full rounded-full bg-background pr-4 pl-10 text-[14px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
-                                />
-                            </div>
-                            <div className="flex justify-end gap-2">
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    className="rounded-full"
+                        <div className="flex flex-col gap-3 pt-1">
+                            <Button
+                                asChild
+                                className="h-11 w-full rounded-full font-bold"
+                            >
+                                <Link
+                                    href={sirkulasiIndex.url({
+                                        query: { tab: 'manual' },
+                                    })}
                                     onClick={() => setScanOpen(false)}
                                 >
-                                    Tutup
-                                </Button>
-                                <Button
-                                    type="submit"
-                                    className="rounded-full font-bold"
-                                >
-                                    Cari anggota
-                                </Button>
-                            </div>
-                        </form>
+                                    <ScanLine
+                                        className="size-4"
+                                        aria-hidden="true"
+                                    />
+                                    Buka loket sirkulasi
+                                </Link>
+                            </Button>
+
+                            <form
+                                onSubmit={handleLookupSubmit}
+                                className="flex flex-col gap-3 border-t border-border pt-3"
+                            >
+                                <div className="relative">
+                                    <Label
+                                        htmlFor="modal-cari-anggota"
+                                        className="sr-only"
+                                    >
+                                        Cari anggota dengan NIM, NIP, atau nama
+                                    </Label>
+                                    <Search
+                                        className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-muted-foreground"
+                                        aria-hidden="true"
+                                    />
+                                    <input
+                                        id="modal-cari-anggota"
+                                        type="search"
+                                        value={memberLookup}
+                                        onChange={(e) =>
+                                            setMemberLookup(e.target.value)
+                                        }
+                                        placeholder="Ketik nama, NIM, NIP atau prodi…"
+                                        className="h-11 w-full rounded-full bg-background pr-4 pl-10 text-[14px] text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring"
+                                    />
+                                </div>
+                                <div className="flex justify-end gap-2">
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="rounded-full"
+                                        onClick={() => setScanOpen(false)}
+                                    >
+                                        Tutup
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        variant="outline"
+                                        className="rounded-full font-bold"
+                                    >
+                                        Cari anggota
+                                    </Button>
+                                </div>
+                            </form>
+                        </div>
                     </DialogContent>
                 </Dialog>
             </>
@@ -784,73 +823,126 @@ export default function InternalDashboard({
         1,
         ...distribusiKoleksi.map((d) => d.jumlah_judul),
     );
+    const maxDigitalTotal = Math.max(
+        1,
+        ...trenDigital.seri.map((point) => point.total),
+    );
+    const pdfExportUrl = laporanEkspor.url('pdf', { query: { periode } });
+    const xlsxExportUrl = laporanEkspor.url('xlsx', { query: { periode } });
 
     return (
         <>
             <Head title="Ringkasan Laporan" />
 
             <div className="flex flex-col gap-[18px]">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                     <div className="flex flex-col">
                         <h1 className="text-[22px] leading-tight font-bold tracking-[-0.025em] text-foreground sm:text-[26px]">
                             Ringkasan laporan
                         </h1>
                         <span className="mt-0.5 text-[13px] text-muted-foreground">
-                            Akses baca saja · {PERIODE_DESC[periode]}
+                            Akses baca saja · {PERIODE_DESC[periode]} (
+                            {periodeRentang})
                         </span>
                     </div>
 
-                    <div
-                        role="group"
-                        aria-label="Pilih periode laporan"
-                        className="inline-flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--internal-card-shadow)]"
-                    >
-                        {(['bulan', 'triwulan', 'tahun'] as const).map(
-                            (item) => {
-                                const active = periode === item;
-                                return (
-                                    <button
-                                        key={item}
-                                        type="button"
-                                        aria-pressed={active}
-                                        onClick={() => handlePeriodChange(item)}
-                                        className={cn(
-                                            'inline-flex h-[34px] items-center rounded-full px-4 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
-                                            active
-                                                ? 'bg-primary text-primary-foreground'
-                                                : 'text-muted-foreground hover:text-foreground',
-                                        )}
-                                    >
-                                        {PERIODE_LABELS[item]}
-                                    </button>
-                                );
-                            },
-                        )}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <div
+                            role="group"
+                            aria-label="Pilih periode laporan"
+                            className="inline-flex items-center gap-1 rounded-full bg-card p-1 shadow-[var(--internal-card-shadow)]"
+                        >
+                            {(['bulan', 'triwulan', 'tahun'] as const).map(
+                                (item) => {
+                                    const active = periode === item;
+                                    return (
+                                        <button
+                                            key={item}
+                                            type="button"
+                                            aria-pressed={active}
+                                            onClick={() =>
+                                                handlePeriodChange(item)
+                                            }
+                                            className={cn(
+                                                'inline-flex h-[34px] items-center rounded-full px-4 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring',
+                                                active
+                                                    ? 'bg-primary text-primary-foreground'
+                                                    : 'text-muted-foreground hover:text-foreground',
+                                            )}
+                                        >
+                                            {PERIODE_LABELS[item]}
+                                        </button>
+                                    );
+                                },
+                            )}
+                        </div>
+
+                        <a
+                            href={pdfExportUrl}
+                            className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-primary px-3.5 text-[12px] font-bold text-primary-foreground shadow-[var(--internal-card-shadow)] transition-colors hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                            <FileText className="size-3.5" aria-hidden="true" />
+                            <span>PDF</span>
+                        </a>
+
+                        <a
+                            href={xlsxExportUrl}
+                            className="inline-flex h-[38px] items-center gap-1.5 rounded-full border border-border bg-card px-3.5 text-[12px] font-bold text-foreground shadow-[var(--internal-card-shadow)] transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                            <FileSpreadsheet
+                                className="size-3.5 text-[#005B56] dark:text-[#7CE8D5]"
+                                aria-hidden="true"
+                            />
+                            <span>Excel</span>
+                        </a>
+
+                        <Link
+                            href={laporanIndex.url({ query: { periode } })}
+                            className="inline-flex h-[38px] items-center gap-1.5 rounded-full bg-card px-3.5 text-[12px] font-bold text-foreground shadow-[var(--internal-card-shadow)] transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                        >
+                            <span>Laporan lengkap</span>
+                            <ArrowRight
+                                className="size-3.5"
+                                aria-hidden="true"
+                            />
+                        </Link>
                     </div>
                 </div>
 
                 {/* 4 KPI Strip */}
                 <section
                     aria-label="Metrik periode laporan"
-                    className="grid grid-cols-2 gap-3 sm:gap-[18px] lg:grid-cols-4"
+                    className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-[18px] lg:grid-cols-4"
                 >
-                    <div className="internal-card flex flex-col gap-1.5 p-5">
+                    <div className="internal-card flex flex-col gap-1 p-5">
                         <span className="text-[13px] text-muted-foreground">
                             Pinjaman ({PERIODE_DESC[periode]})
                         </span>
                         <span className="text-[30px] leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums sm:text-[34px]">
                             {numberFmt.format(ringkasan.pinjaman_periode)}
                         </span>
+                        <span className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+                            transaksi ·{' '}
+                            {numberFmt.format(ringkasan.pinjaman_buku_periode)}{' '}
+                            unit buku
+                        </span>
                     </div>
-                    <div className="internal-card flex flex-col gap-1.5 p-5">
+                    <div className="internal-card flex flex-col gap-1 p-5">
                         <span className="text-[13px] text-muted-foreground">
                             Keterlambatan
                         </span>
                         <span className="text-[30px] leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums sm:text-[34px]">
                             {numberFmt.format(ringkasan.keterlambatan_periode)}
                         </span>
+                        <span className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+                            transaksi ·{' '}
+                            {numberFmt.format(
+                                ringkasan.keterlambatan_buku_periode,
+                            )}{' '}
+                            unit buku
+                        </span>
                     </div>
-                    <div className="internal-card flex flex-col gap-1.5 p-5">
+                    <div className="internal-card flex flex-col gap-1 p-5">
                         <span className="text-[13px] text-muted-foreground">
                             Denda diterima
                         </span>
@@ -859,13 +951,21 @@ export default function InternalDashboard({
                                 ringkasan.denda_lunas_periode,
                             )}
                         </span>
+                        <span className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+                            {numberFmt.format(ringkasan.denda_lunas_transaksi)}{' '}
+                            tx · berdasarkan tanggal bayar
+                        </span>
                     </div>
-                    <div className="internal-card flex flex-col gap-1.5 p-5">
+                    <div className="internal-card flex flex-col gap-1 p-5">
                         <span className="text-[13px] text-muted-foreground">
                             Anggota aktif
                         </span>
                         <span className="text-[30px] leading-none font-bold tracking-[-0.03em] text-foreground tabular-nums sm:text-[34px]">
                             {numberFmt.format(ringkasan.anggota_aktif)}
+                        </span>
+                        <span className="mt-1 text-[12px] text-muted-foreground tabular-nums">
+                            {numberFmt.format(ringkasan.peminjam_aktif_periode)}{' '}
+                            peminjam aktif periode ini
                         </span>
                     </div>
                 </section>
@@ -1036,6 +1136,211 @@ export default function InternalDashboard({
                             </div>
                         )}
                     </div>
+                </section>
+
+                {/* Popular Books & Digital Trends */}
+                <section className="grid grid-cols-1 gap-[18px] lg:grid-cols-12">
+                    <div className="internal-card flex min-w-0 flex-col gap-4 p-5 lg:col-span-7">
+                        <div className="flex flex-col gap-0.5">
+                            <h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
+                                Judul populer periode ini
+                            </h2>
+                            <p className="text-[12px] text-muted-foreground">
+                                Pemeringkatan berdasarkan jumlah unit buku dan
+                                transaksi pada {periodeRentang}
+                            </p>
+                        </div>
+
+                        {bukuPopuler.length === 0 ? (
+                            <p className="rounded-[16px] bg-background px-4 py-6 text-[13px] text-muted-foreground">
+                                Belum ada peminjaman tercatat pada periode ini.
+                            </p>
+                        ) : (
+                            <div className="overflow-x-auto">
+                                <table className="w-full border-collapse text-left text-[13px]">
+                                    <thead>
+                                        <tr className="bg-background font-bold text-muted-foreground">
+                                            <th
+                                                scope="col"
+                                                className="rounded-l-full py-2.5 pr-3 pl-4"
+                                            >
+                                                Judul
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                className="py-2.5 pr-3"
+                                            >
+                                                Jenis
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                className="py-2.5 pr-3 text-right"
+                                            >
+                                                Transaksi
+                                            </th>
+                                            <th
+                                                scope="col"
+                                                className="rounded-r-full py-2.5 pr-4 text-right"
+                                            >
+                                                Unit buku
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-border">
+                                        {bukuPopuler.map((row) => (
+                                            <tr key={row.id_buku}>
+                                                <td className="py-3 pr-3 pl-4 font-bold text-foreground">
+                                                    <span className="line-clamp-2">
+                                                        {row.judul}
+                                                    </span>
+                                                </td>
+                                                <td className="py-3 pr-3 whitespace-nowrap text-muted-foreground">
+                                                    {row.jenis_label}
+                                                </td>
+                                                <td className="py-3 pr-3 text-right whitespace-nowrap text-foreground tabular-nums">
+                                                    {numberFmt.format(
+                                                        row.jumlah_transaksi,
+                                                    )}
+                                                </td>
+                                                <td className="py-3 pr-4 text-right font-bold whitespace-nowrap text-foreground tabular-nums">
+                                                    {numberFmt.format(
+                                                        row.jumlah_buku_dipinjam,
+                                                    )}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="internal-card flex min-w-0 flex-col gap-4 p-5 lg:col-span-5">
+                        <div className="flex flex-col gap-0.5">
+                            <h2 className="text-[17px] font-bold tracking-[-0.02em] text-foreground">
+                                Tren koleksi digital
+                            </h2>
+                            <p className="text-[12px] text-muted-foreground tabular-nums">
+                                {numberFmt.format(
+                                    trenDigital.total_judul_digital,
+                                )}{' '}
+                                judul digital ·{' '}
+                                {numberFmt.format(trenDigital.pengguna_unik)}{' '}
+                                pengguna unik
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-3 gap-2">
+                            <div className="rounded-[14px] bg-background p-3">
+                                <span className="block text-[11px] text-muted-foreground">
+                                    Baca
+                                </span>
+                                <span className="text-[20px] font-bold text-foreground tabular-nums">
+                                    {numberFmt.format(trenDigital.total_baca)}
+                                </span>
+                            </div>
+                            <div className="rounded-[14px] bg-background p-3">
+                                <span className="block text-[11px] text-muted-foreground">
+                                    Unduh
+                                </span>
+                                <span className="text-[20px] font-bold text-foreground tabular-nums">
+                                    {numberFmt.format(trenDigital.total_unduh)}
+                                </span>
+                            </div>
+                            <div className="rounded-[14px] bg-background p-3">
+                                <span className="block text-[11px] text-muted-foreground">
+                                    Total
+                                </span>
+                                <span className="text-[20px] font-bold text-foreground tabular-nums">
+                                    {numberFmt.format(trenDigital.total_akses)}
+                                </span>
+                            </div>
+                        </div>
+
+                        {trenDigital.seri.length === 0 ? (
+                            <p className="rounded-[16px] bg-background px-4 py-6 text-[13px] text-muted-foreground">
+                                Belum ada aktivitas baca/unduh koleksi digital
+                                pada periode ini.
+                            </p>
+                        ) : (
+                            <div className="flex flex-col gap-3">
+                                {trenDigital.seri.map((point) => {
+                                    const widthPercent = Math.max(
+                                        8,
+                                        Math.round(
+                                            (point.total / maxDigitalTotal) *
+                                                100,
+                                        ),
+                                    );
+                                    return (
+                                        <div
+                                            key={point.kunci}
+                                            className="flex flex-col gap-1"
+                                        >
+                                            <div className="flex items-center justify-between text-[12px]">
+                                                <span className="font-bold text-foreground">
+                                                    {point.label}
+                                                </span>
+                                                <span className="text-muted-foreground tabular-nums">
+                                                    {numberFmt.format(
+                                                        point.baca,
+                                                    )}{' '}
+                                                    baca ·{' '}
+                                                    {numberFmt.format(
+                                                        point.unduh,
+                                                    )}{' '}
+                                                    unduh
+                                                </span>
+                                            </div>
+                                            <div className="h-2.5 w-full overflow-hidden rounded-full bg-background">
+                                                <div
+                                                    className="h-full rounded-full bg-[#31CDB9]"
+                                                    style={{
+                                                        width: `${widthPercent}%`,
+                                                    }}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+                    </div>
+                </section>
+
+                {/* Definisi Metrik */}
+                <section
+                    aria-labelledby="heading-definisi-metrik-dashboard"
+                    className="internal-card flex flex-col gap-4 p-5"
+                >
+                    <div className="flex items-center gap-2">
+                        <Info
+                            className="size-4 text-[#005B56] dark:text-[#7CE8D5]"
+                            aria-hidden="true"
+                        />
+                        <h2
+                            id="heading-definisi-metrik-dashboard"
+                            className="text-[16px] font-bold tracking-[-0.02em] text-foreground"
+                        >
+                            Definisi metrik
+                        </h2>
+                    </div>
+
+                    <dl className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        {definisiMetrik.map((item) => (
+                            <div
+                                key={item.metrik}
+                                className="rounded-[16px] bg-background p-4"
+                            >
+                                <dt className="text-[13px] font-bold text-foreground">
+                                    {item.metrik}
+                                </dt>
+                                <dd className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
+                                    {item.definisi}
+                                </dd>
+                            </div>
+                        ))}
+                    </dl>
                 </section>
             </div>
         </>

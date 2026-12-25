@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\UnifiedAuthController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DigitalKoleksiController;
 use App\Http\Controllers\Internal\InternalDashboardController;
+use App\Http\Controllers\Internal\LaporanController;
 use App\Http\Controllers\KatalogController;
 use App\Http\Controllers\Petugas\AnggotaController;
 use App\Http\Controllers\Petugas\ImporAnggotaController;
@@ -82,6 +83,16 @@ Route::middleware(['auth', EnsureAnggotaAktif::class])->group(function () {
 
 Route::middleware([EnsurePenggunaInternalAktif::class])->group(function () {
     Route::get('internal/dashboard', [InternalDashboardController::class, 'index'])->name('internal.dashboard');
+
+    Route::prefix('internal/laporan')
+        ->name('internal.laporan.')
+        ->middleware('can:akses-laporan-pimpinan')
+        ->group(function () {
+            Route::get('/', [LaporanController::class, 'index'])->name('index');
+            Route::get('ekspor/{format}', [LaporanController::class, 'ekspor'])
+                ->whereIn('format', ['pdf', 'xlsx'])
+                ->name('ekspor');
+        });
 
     Route::prefix('petugas/sirkulasi')
         ->name('petugas.sirkulasi.')

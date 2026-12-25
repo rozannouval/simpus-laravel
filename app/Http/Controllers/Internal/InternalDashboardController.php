@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Internal;
 
 use App\Http\Controllers\Controller;
 use App\Models\Anggota;
+use App\Services\Laporan\LayananLaporanPerpustakaanService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -61,8 +63,10 @@ class InternalDashboardController extends Controller
         12 => 'Des',
     ];
 
-    public function index(Request $request): Response
-    {
+    public function index(
+        Request $request,
+        LayananLaporanPerpustakaanService $laporanService,
+    ): Response {
         $internal = $request->user('web');
         abort_unless($internal instanceof Anggota && $internal->isAktif() && $internal->isInternal(), 403);
 
@@ -71,31 +75,27 @@ class InternalDashboardController extends Controller
             'hari' => ['nullable', 'integer', 'in:7,30'],
         ]);
 
-        $periode = (string) ($validated['periode'] ?? 'bulan');
+        $periode = $laporanService->normalisasiPeriode(
+            isset($validated['periode']) ? (string) $validated['periode'] : null,
+        );
         $hari = isset($validated['hari']) ? (int) $validated['hari'] : 7;
         $hari = $hari === 30 ? 30 : 7;
 
-        $now = Carbon::now('Asia/Jakarta');
-        $today = $now->toDateString();
-        $startDate = $this->periodStartDate($periode, $now);
+        $zonaWaktu = (string) config('simpus.sirkulasi.zona_waktu', 'Asia/Jakarta');
+        $nowImmutable = CarbonImmutable::now($zonaWaktu);
+        $now = Carbon::instance($nowImmutable);
+        $today = $nowImmutable->toDateString();
+
+        $laporan = $laporanService->bangunLaporan($periode, $nowImmutable);
+        $laporanRingkasan = $laporan['ringkasan'];
 
         $hasAnggota = Schema::hasTable('anggota');
         $hasKoleksi = Schema::hasTable('koleksi');
         $hasEksemplar = Schema::hasTable('eksemplar');
         $hasPeminjaman = Schema::hasTable('peminjaman');
         $hasDetail = Schema::hasTable('detail_peminjaman');
-        $hasDenda = Schema::hasTable('denda');
 
-        $anggotaTotal = $hasAnggota ? DB::table('anggota')->count() : 0;
-        $anggotaAktif = $hasAnggota ? DB::table('anggota')->where('status_aktif', true)->count() : 0;
-        $koleksiTotal = $hasKoleksi ? DB::table('koleksi')->count() : 0;
-        $eksemplarTotal = $hasEksemplar ? DB::table('eksemplar')->count() : 0;
-        $peminjamanAktifCount = $hasPeminjaman
-            ? DB::table('peminjaman')->whereIn('status', ['dipinjam', 'terlambat'])->count()
-            : 0;
-        $terlambatCount = $this->countTerlambatBooks($hasPeminjaman, $hasDetail);
-
-        $ketersediaanBuku = $this->buildKetersediaanBuku($hasEksemplar, $hasKoleksi, $eksemplarTotal);
+        $ketersediaanBuku = $this->buildKetersediaanBuku($hasEksemplar, $hasKoleksi, $laporanRingkasan['eksemplar_total']);
 
         $sirkulasiHariIni = [
             'total' => 0,
@@ -115,8 +115,20 @@ class InternalDashboardController extends Controller
         $distribusiKoleksi = [];
         $koleksiRingkas = [];
         $pinjamanPeriode = 0;
+        $pinjamanBukuPeriode = 0;
         $keterlambatanPeriode = 0;
+        $keterlambatanBukuPeriode = 0;
         $dendaLunasPeriode = 0;
+        $dendaLunasTransaksi = 0;
+        $bukuPopuler = [];
+        $trenDigital = [
+            'total_judul_digital' => $laporan['tren_digital']['total_judul_digital'],
+            'total_baca' => 0,
+            'total_unduh' => 0,
+            'total_akses' => 0,
+            'pengguna_unik' => 0,
+            'seri' => [],
+        ];
 
         if ($internal->isPetugas()) {
             if ($hasPeminjaman) {
@@ -138,42 +150,17 @@ class InternalDashboardController extends Controller
             $aktivitasSirkulasi = $this->buildAktivitasSirkulasi($hasPeminjaman, $hasDetail, $hari, $now);
             $transaksiTerkini = $this->buildTransaksiTerkini($hasPeminjaman, $hasDetail, $hasAnggota, $hasKoleksi);
         } else {
-            if ($hasPeminjaman) {
-                $pinjamanPeriode = DB::table('peminjaman')
-                    ->where('tanggal_pinjam', '>=', $startDate->toDateString())
-                    ->count();
-                $keterlambatanPeriode = DB::table('peminjaman')
-                    ->where('tanggal_pinjam', '>=', $startDate->toDateString())
-                    ->where('status', 'terlambat')
-                    ->count();
-            }
-
-            if ($hasDenda) {
-                $dendaLunasPeriode = (int) DB::table('denda')
-                    ->where('status_pembayaran', 'lunas')
-                    ->where('tanggal_bayar', '>=', $startDate->toDateString())
-                    ->sum('nominal_denda');
-            }
+            $pinjamanPeriode = $laporanRingkasan['pinjaman_transaksi'];
+            $pinjamanBukuPeriode = $laporanRingkasan['pinjaman_buku'];
+            $keterlambatanPeriode = $laporanRingkasan['keterlambatan_transaksi'];
+            $keterlambatanBukuPeriode = $laporanRingkasan['keterlambatan_buku'];
+            $dendaLunasPeriode = $laporanRingkasan['denda_lunas_nominal'];
+            $dendaLunasTransaksi = $laporanRingkasan['denda_lunas_transaksi'];
+            $distribusiKoleksi = $laporan['distribusi_koleksi'];
+            $bukuPopuler = $laporan['buku_populer'];
+            $trenDigital = $laporan['tren_digital'];
 
             if ($hasKoleksi) {
-                $distRows = DB::table('koleksi')
-                    ->groupBy('jenis_koleksi')
-                    ->select([
-                        'jenis_koleksi',
-                        DB::raw('COUNT(*) AS jumlah_judul'),
-                        DB::raw('SUM(jumlah_eksemplar) AS total_eksemplar'),
-                        DB::raw('SUM(tersedia) AS total_tersedia'),
-                    ])
-                    ->get();
-
-                $distribusiKoleksi = array_values($distRows->map(static fn (object $row): array => [
-                    'jenis' => (string) $row->jenis_koleksi,
-                    'label' => self::JENIS_LABELS[(string) $row->jenis_koleksi] ?? (string) $row->jenis_koleksi,
-                    'jumlah_judul' => (int) $row->jumlah_judul,
-                    'total_eksemplar' => (int) ($row->total_eksemplar ?? 0),
-                    'total_tersedia' => (int) ($row->total_tersedia ?? 0),
-                ])->all());
-
                 $koleksiQuery = DB::table('koleksi')
                     ->orderByDesc('jumlah_eksemplar')
                     ->limit(8)
@@ -204,17 +191,22 @@ class InternalDashboardController extends Controller
 
         return Inertia::render('internal/dashboard', [
             'periode' => $periode,
+            'periodeRentang' => $laporan['periode_rentang'],
             'hari' => $hari,
             'ringkasan' => [
-                'anggota_total' => $anggotaTotal,
-                'anggota_aktif' => $anggotaAktif,
-                'koleksi_total' => $koleksiTotal,
-                'eksemplar_total' => $eksemplarTotal,
-                'peminjaman_aktif' => $peminjamanAktifCount,
-                'terlambat_count' => $terlambatCount,
+                'anggota_total' => $laporanRingkasan['anggota_total'],
+                'anggota_aktif' => $laporanRingkasan['anggota_aktif'],
+                'peminjam_aktif_periode' => $laporanRingkasan['peminjam_aktif_periode'],
+                'koleksi_total' => $laporanRingkasan['koleksi_total'],
+                'eksemplar_total' => $laporanRingkasan['eksemplar_total'],
+                'peminjaman_aktif' => $laporanRingkasan['peminjaman_aktif'],
+                'terlambat_count' => $laporanRingkasan['terlambat_buku_berjalan'],
                 'pinjaman_periode' => $pinjamanPeriode,
+                'pinjaman_buku_periode' => $pinjamanBukuPeriode,
                 'keterlambatan_periode' => $keterlambatanPeriode,
+                'keterlambatan_buku_periode' => $keterlambatanBukuPeriode,
                 'denda_lunas_periode' => $dendaLunasPeriode,
+                'denda_lunas_transaksi' => $dendaLunasTransaksi,
             ],
             'sirkulasiHariIni' => $sirkulasiHariIni,
             'ketersediaanBuku' => $ketersediaanBuku,
@@ -223,33 +215,10 @@ class InternalDashboardController extends Controller
             'transaksiTerkini' => $transaksiTerkini,
             'distribusiKoleksi' => $distribusiKoleksi,
             'koleksiRingkas' => $koleksiRingkas,
+            'bukuPopuler' => $bukuPopuler,
+            'trenDigital' => $trenDigital,
+            'definisiMetrik' => $laporan['definisi_metrik'],
         ]);
-    }
-
-    private function periodStartDate(string $periode, Carbon $now): Carbon
-    {
-        return match ($periode) {
-            'triwulan' => $now->copy()->subMonths(3)->startOfDay(),
-            'tahun' => $now->copy()->startOfYear(),
-            default => $now->copy()->startOfMonth(),
-        };
-    }
-
-    private function countTerlambatBooks(bool $hasPeminjaman, bool $hasDetail): int
-    {
-        if (! $hasPeminjaman) {
-            return 0;
-        }
-
-        if ($hasDetail) {
-            return DB::table('detail_peminjaman')
-                ->join('peminjaman', 'detail_peminjaman.id_transaksi', '=', 'peminjaman.id_transaksi')
-                ->where('peminjaman.status', 'terlambat')
-                ->where('detail_peminjaman.status_detail', 'dipinjam')
-                ->count();
-        }
-
-        return DB::table('peminjaman')->where('status', 'terlambat')->count();
     }
 
     /**
